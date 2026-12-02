@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root {
+  --primary: #2563eb;
+  --primary-foreground: #fff;
+  --foreground: #0b1f3a;
+  --background: #f8fafc;
+  --muted-foreground: #52637c;
+  --border: #dbe5ef;
+  --radius: 0.6rem;
+}
+@theme inline {
+  --color-primary: var(--primary);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+}
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Inter Variable", Arial, sans-serif;
+}
+a {
+  text-underline-offset: 0.22em;
+}
+:focus-visible {
+  outline: 2px solid #0891b2;
+  outline-offset: 4px;
+}
+.wrap {
+  width: min(1160px, calc(100% - 3rem));
+  margin-inline: auto;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.68rem 1.05rem;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: white;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.button:hover {
+  background: #1d4ed8;
+}
+.button-outline {
+  background: white;
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.button-outline:hover {
+  background: #edf4fc;
+}
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.field {
+  width: 100%;
+  border: 1px solid #a8b8cb;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.45rem;
+  background: white;
+}

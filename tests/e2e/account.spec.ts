@@ -1,0 +1,293 @@
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from "@playwright/test";
+
+import { Secret, TOTP } from "otpauth";
+
+const mailOrigin = process.env.E2E_MAILPIT_URL;
+
+async function openEmailLink(
+  page: Page,
+  request: APIRequestContext,
+  email: string,
+  subject: string,
+) {
+  let verificationUrl = "";
+  await expect
+    .poll(
+      async () => {
+        const response = await request.get(
+          new URL("/api/v1/search", mailOrigin!).href,
+          { params: { query: `to:${email}` } },
+        );
+        if (!response.ok()) return "";
+        const result: { messages: { ID: string; Subject: string }[] | null } =
+          await response.json();
+        const matching = result.messages?.find((message) =>
+          message.Subject.toLowerCase().includes(subject),
+        );
+        if (!matching) return "";
+        const details = await request.get(
+          new URL(`/api/v1/message/${matching.ID}`, mailOrigin!).href,
+        );
+        if (!details.ok()) return "";
+        const message: { HTML: string } = await details.json();
+        const href = /href="([^"]+)"/.exec(message.HTML)?.[1];
+        if (href) {
+          const url = new URL(href.replaceAll("&amp;", "&"));
+          if (
+            ["http://127.0.0.1:54321", "http://localhost:54321"].includes(
+              url.origin,
+            ) &&
+            url.pathname === "/auth/v1/verify"
+          )
+            verificationUrl = url.href;
+        }
+        return verificationUrl ? "available" : "";
+      },
+      { timeout: 15_000 },
+    )
+    .toBe("available");
+  await page.goto(verificationUrl);
+}
+
+async function startAccount(
+  page: Page,
+  request: APIRequestContext,
+  email: string,
+  password: string,
+) {
+  await page.goto("/register");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Create patient account" }).click();
+  await expect(page.getByRole("status")).toContainText("Check your email");
+  await openEmailLink(page, request, email, "confirm your email address");
+  await expect(
+    page.getByRole("heading", { name: "Account workspace" }),
+  ).toBeVisible();
+}
+
+async function enrollAuthenticator(page: Page) {
+  await page.getByRole("button", { name: "Set up authenticator" }).click();
+  const setupKey = await page.locator("main code").textContent();
+  if (!setupKey)
+    throw new Error("Authenticator enrollment did not return a setup key.");
+  const authenticator = new TOTP({ secret: Secret.fromBase32(setupKey) });
+  await page.getByLabel("Authenticator code").fill(authenticator.generate());
+  await page.getByRole("button", { name: "Verify code" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "This session has verified multi-factor authentication.",
+  );
+}
+
+test("confirm account, request onboarding, reset password and enroll TOTP", async ({
+  page,
+  request,
+}) => {
+  test.skip(!mailOrigin, "Requires the local Supabase stack and Mailpit.");
+  const email = `synthetic-${randomUUID()}@example.test`;
+  const password = randomUUID();
+  const newPassword = randomUUID();
+  const organization = `Synthetic Clinic ${randomUUID().slice(0, 8)}`;
+
+  await startAccount(page, request, email, password);
+  await page.getByLabel("Organization name").fill(organization);
+  await page.getByRole("button", { name: "Request onboarding" }).click();
+  await expect(page.getByText(`${organization} · pending`)).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Forgot password" }),
+  ).toBeVisible();
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByRole("status")).toContainText("check your email");
+  await openEmailLink(page, request, email, "reset your password");
+
+  await page.getByLabel("Password").fill(newPassword);
+  await page.getByRole("button", { name: "Update password" }).click();
+  await expect(
+    page.getByText("Password updated. Sign in with your new password."),
+  ).toBeVisible();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(newPassword);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText(`${organization} · pending`)).toBeVisible();
+
+  await page.getByRole("link", { name: "Account security" }).click();
+  await enrollAuthenticator(page);
+  const platform = await page.goto("/platform/dashboard");
+  expect(platform?.status()).toBe(404);
+});
+
+test("public demo request is accepted by the database", async ({ page }) => {
+  test.skip(!mailOrigin, "Requires the local Supabase stack.");
+  await page.goto("/demo");
+  await page.getByLabel("Name").fill("Synthetic Demo Tester");
+  await page.getByLabel("Email").fill(`synthetic-${randomUUID()}@example.test`);
+  await page
+    .getByLabel("Message")
+    .fill("Please demonstrate the synthetic clinic workflow.");
+  await page.getByRole("button", { name: "Request a demo" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Your request was received.",
+  );
+});
+
+function changeSyntheticOperator(
+  container: string,
+  email: string,
+  grant: boolean,
+) {
+  if (
+    !/^supabase_db_medscribeai-v02$/.test(container) ||
+    !/^synthetic-[a-f0-9-]+@example[.]test$/.test(email)
+  ) {
+    throw new Error(
+      "The privileged browser fixture only supports the local synthetic project.",
+    );
+  }
+
+  execFileSync(
+    "docker",
+    [
+      "exec",
+      "-i",
+      container,
+      "psql",
+      "-X",
+      "-U",
+      "postgres",
+      "-d",
+      "postgres",
+      "--set=ON_ERROR_STOP=1",
+      `--set=tester_email=${email}`,
+    ],
+    {
+      input: grant
+        ? "insert into public.platform_operators (user_id) select id from auth.users where email = :'tester_email';"
+        : "delete from public.platform_operators where user_id in (select id from auth.users where email = :'tester_email');",
+      stdio: ["pipe", "ignore", "ignore"],
+    },
+  );
+}
+
+test("verified platform operator approves onboarding, suspends a tenant and sees audit events", async ({
+  page,
+  request,
+  browser,
+  baseURL,
+}) => {
+  const dbContainer = process.env.E2E_PLATFORM_DB_CONTAINER;
+  test.skip(
+    !mailOrigin || !dbContainer,
+    "Requires the local stack and explicit platform fixture opt-in.",
+  );
+  const organization = `Synthetic Approval ${randomUUID().slice(0, 8)}`;
+  const applicant = `synthetic-${randomUUID()}@example.test`;
+  const operator = `synthetic-${randomUUID()}@example.test`;
+
+  await startAccount(page, request, applicant, randomUUID());
+  await page.getByLabel("Organization name").fill(organization);
+  await page.getByRole("button", { name: "Request onboarding" }).click();
+  await expect(page.getByText(`${organization} · pending`)).toBeVisible();
+
+  const context = await browser.newContext({ baseURL });
+  const admin = await context.newPage();
+
+  try {
+    await startAccount(admin, request, operator, randomUUID());
+    changeSyntheticOperator(dbContainer!, operator, true);
+    await admin.goto("/platform/dashboard");
+    await expect(admin).toHaveURL(/\/workspace\/security[?]platform=1$/);
+    await enrollAuthenticator(admin);
+    await admin.getByRole("link", { name: "Continue to platform" }).click();
+    await expect(
+      admin.getByRole("heading", { name: "Platform dashboard" }),
+    ).toBeVisible();
+    await admin
+      .getByRole("link", { name: "Organizations", exact: true })
+      .click();
+
+    const requestCard = admin
+      .getByRole("listitem")
+      .filter({ has: admin.getByRole("heading", { name: organization }) });
+    await requestCard
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    await requestCard.getByRole("button", { name: "Confirm decision" }).click();
+    await expect(requestCard).toHaveCount(0);
+
+    await page.reload();
+    await expect(
+      page.getByText(`${organization} · CLINIC_ADMIN`),
+    ).toBeVisible();
+    await expect(page.getByText(`${organization} · approved`)).toBeVisible();
+
+    await admin.getByRole("link", { name: organization, exact: true }).click();
+    await expect(
+      admin.getByRole("heading", { name: organization }),
+    ).toBeVisible();
+    await admin.getByRole("button", { name: "Suspend organization" }).click();
+    await expect(
+      admin.getByText("Suspension removes tenant access for members."),
+    ).toBeVisible();
+    await admin.getByRole("button", { name: "Suspend organization" }).click();
+    await expect(
+      admin.getByRole("button", { name: "Reactivate organization" }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(`${organization} · CLINIC_ADMIN`)).toHaveCount(
+      0,
+    );
+
+    const planName = `Synthetic Plan ${randomUUID().slice(0, 8)}`;
+    await admin.getByRole("link", { name: "Plans", exact: true }).click();
+    await expect(
+      admin.getByRole("heading", { name: "Plans", exact: true }),
+    ).toBeVisible();
+    const planForm = admin.locator("main form").first();
+    await planForm
+      .getByLabel("Plan code")
+      .fill(`p_${randomUUID().replaceAll("-", "")}`);
+    await planForm.getByLabel("Plan name").fill(planName);
+    await planForm.getByLabel("Branch limit").fill("2");
+    await planForm.getByLabel("Staff limit").fill("10");
+    await planForm.getByRole("button", { name: "Save plan" }).click();
+    await expect(admin.getByText(`${planName} · Available`)).toBeVisible();
+
+    await admin
+      .getByRole("link", { name: "Subscriptions", exact: true })
+      .click();
+    await expect(
+      admin.getByRole("heading", { name: "Subscriptions", exact: true }),
+    ).toBeVisible();
+    await admin
+      .getByLabel("Organization", { exact: true })
+      .selectOption({ label: organization });
+    await admin
+      .getByLabel("Plan", { exact: true })
+      .selectOption({ label: planName });
+    await admin.getByRole("button", { name: "Assign manually" }).click();
+    await expect(admin.getByText(`${planName} · active`)).toBeVisible();
+
+    await admin.getByRole("link", { name: "Audit log" }).click();
+    await expect(
+      admin.getByText("Organization suspended").first(),
+    ).toBeVisible();
+    await expect(admin.getByText("Onboarding approved").first()).toBeVisible();
+    await expect(
+      admin.getByText("Manual subscription assigned").first(),
+    ).toBeVisible();
+  } finally {
+    await context.close();
+    if (dbContainer) changeSyntheticOperator(dbContainer, operator, false);
+  }
+});

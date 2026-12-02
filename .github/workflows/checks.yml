@@ -1,0 +1,63 @@
+name: Verify
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+  local-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - name: Start local database and Auth
+        run: |
+          pnpm exec supabase start -x studio,storage-api,imgproxy,realtime,edge-runtime,analytics,vector,logflare,supavisor,postgres-meta > "${RUNNER_TEMP}/supabase-start.log" 2>&1
+          pnpm exec supabase status -o json | node --input-type=module -e '
+            import { readFileSync, writeFileSync } from "node:fs";
+            const info = JSON.parse(readFileSync(0, "utf8"));
+            if (!["http://127.0.0.1:54321", "http://localhost:54321"].includes(info.API_URL)) {
+              throw new Error("Expected the local Supabase project.");
+            }
+            const key = info.PUBLISHABLE_KEY || info.ANON_KEY;
+            if (!key) throw new Error("The local Supabase project has no public API key.");
+            writeFileSync(".env.local", [
+              "NEXT_PUBLIC_APP_URL=http://localhost:3000",
+              "NEXT_PUBLIC_SUPABASE_URL=" + info.API_URL,
+              "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=" + key,
+              "",
+            ].join("\n"), { mode: 0o600, flag: "wx" });
+          '
+      - run: pnpm exec supabase test db
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e --workers=1
+        env:
+          E2E_PORT: "3000"
+          E2E_MAILPIT_URL: http://127.0.0.1:54324
+          E2E_PLATFORM_DB_CONTAINER: supabase_db_medscribeai-v02
+      - name: Stop local services
+        if: always()
+        run: pnpm exec supabase stop
