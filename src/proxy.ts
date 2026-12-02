@@ -29,6 +29,7 @@ export const config = {
   matcher: [
     "/workspace/:path*",
     "/platform/:path*",
+    "/clinic/:path*",
     "/reset-password",
     "/login",
   ],

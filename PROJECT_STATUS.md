@@ -25,3 +25,11 @@
 ## Next implementation
 
 Implement organization feature flag and entitlement management under the MFA-verified operator boundary. Then complete staff invitations and authorized clinic branch and role management. Keep every new clinical resource subject to tenant and resource-specific policies.
+
+## Clinic Admin continuation
+
+The recovery baseline matched the handover. Lint, strict types, 3 unit tests, the production build and all 8 local Chromium browser tests passed again.
+
+- **Tested** — Clinic Admin access through approved organizations, branch creation in Chromium, database tenant isolation, branch plan limits, department creation and administrative audit. The database suite passed 55 assertions.
+- **Implemented** — Clinic dashboard, organization switching and profile editing, branch and department administration, clinic audit, and the platform operator's clinic access switch.
+- **Pending** — Staff invitations and acceptance, staff and doctor assignments, custom roles, richer reporting, and dependent clinical workflows.

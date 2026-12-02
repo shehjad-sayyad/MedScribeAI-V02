@@ -81,6 +81,14 @@ export default async function Page({
               }) => (
                 <li key={membership.organization_id}>
                   {membership.organization_name} · {membership.role_name}
+                  {membership.role_name === "CLINIC_ADMIN" && (
+                    <Link
+                      className="ml-3 text-sm text-primary underline"
+                      href={`/clinic/dashboard?organization=${membership.organization_id}`}
+                    >
+                      Open clinic workspace
+                    </Link>
+                  )}
                 </li>
               ),
             )}

@@ -28,3 +28,15 @@ export async function setStatus(
   revalidatePath(`/platform/organizations/${input.data.organizationId}`);
   return { message: "Organization status updated." };
 }
+
+export async function setClinicWorkspace(form: FormData) {
+  const id = z.uuid().parse(form.get("organization"));
+  const client = await requirePlatform();
+  const { error } = await client.rpc("set_clinic_workspace_enabled", {
+    target: id,
+    enabled: form.get("enabled") === "on",
+  });
+  if (error) throw new Error("The clinic feature setting could not be saved");
+  revalidatePath(`/platform/organizations/${id}`);
+  revalidatePath("/clinic", "layout");
+}
