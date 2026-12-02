@@ -37,3 +37,4 @@ The receptionist milestone starts with patient registration and appointment sche
 ## Clinical workflows continuation
 
 - **Implemented** — Original MedScribeAI branding, horizontal and compact variants, favicon, social artwork and manifest icons. Public and administrative layout anchors use the shared brand.
+- **Measured** — Local mobile Chromium before/after LCP, CLS and resource weights recorded in the performance report. Clinic Admin now uses a single eligible-membership RPC. Restored baseline JavaScript transfer after branding.

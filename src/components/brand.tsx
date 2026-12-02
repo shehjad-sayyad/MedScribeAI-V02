@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 
 export function Brand({
@@ -17,7 +16,8 @@ export function Brand({
       aria-label="MedScribeAI"
       className={`inline-flex items-center gap-2.5 font-bold tracking-tight ${size === "small" ? "text-base" : "text-xl"} ${mode === "dark" ? "text-white" : "text-foreground"}`}
     >
-      <Image
+      {/* eslint-disable-next-line @next/next/no-img-element -- The fixed-size local SVG needs no image optimizer or client script. */}
+      <img
         src={
           mode === "dark"
             ? "/branding/medscribeai-compact.svg"
@@ -26,7 +26,6 @@ export function Brand({
         width={pixels}
         height={pixels}
         alt=""
-        unoptimized
       />
       {!compact && (
         <span>

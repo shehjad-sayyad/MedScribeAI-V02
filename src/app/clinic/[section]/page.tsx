@@ -114,19 +114,9 @@ export default async function Page({
 
   const client = await createClient();
   if (!client || !(await client.auth.getUser()).data.user) redirect("/login");
-  const { data, error } = await client.rpc("my_organization_memberships");
+  const { data, error } = await client.rpc("my_clinic_admin_locations");
   if (error) throw new Error("Clinic memberships could not be loaded");
-  const memberships = (data ?? []) as Membership[];
-  const eligible = (
-    await Promise.all(
-      memberships.map(async (membership) => {
-        const permission = await client.rpc("can_manage_clinic", {
-          target: membership.organization_id,
-        });
-        return permission.data === true ? membership : null;
-      }),
-    )
-  ).filter((membership) => membership !== null);
+  const eligible = (data ?? []) as Membership[];
 
   const organization = query.organization ?? eligible[0]?.organization_id;
   if (
@@ -146,12 +136,12 @@ export default async function Page({
       .single(),
     client
       .from("clinic_branches")
-      .select("*")
+      .select("id,name,address,contact,working_hours,active")
       .eq("organization_id", organization)
       .order("name"),
     client
       .from("clinic_departments")
-      .select("*")
+      .select("id,name,branch_id,active")
       .eq("organization_id", organization)
       .order("name"),
     client
