@@ -1,0 +1,1109 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { Button } from "@/components/ui/button";
+import { Brand } from "@/components/brand";
+import { saveCare } from "./actions";
+
+type Route = "reception" | "patient" | "doctor";
+type Context = {
+  organization_id: string;
+  clinic: string;
+  timezone: string;
+  branch_id: string;
+  branch: string;
+  role?: string;
+  patient_id?: string;
+};
+type Visit = {
+  id: string;
+  patient_id: string;
+  patient_name: string;
+  patient_number: number;
+  status: string;
+  queue_token: number;
+  checked_in_at: string | null;
+  starts_at: string;
+  doctor_id: string;
+};
+type Patient = {
+  id: string;
+  patient_number: number;
+  name: string;
+  email: string;
+  phone: string;
+  emergency_contact: string;
+};
+type Slot = {
+  id: string;
+  doctor_id: string;
+  starts_at: string;
+  ends_at: string;
+};
+type Doctor = { id: string; name: string };
+type RecordRow = {
+  id: string;
+  visit_id: string;
+  version: number;
+  status?: string;
+  subjective: string;
+  objective: string;
+  assessment: string;
+  plan: string;
+  transcript?: string;
+  medication: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
+  instructions: string;
+  released_at?: string;
+};
+type Intake = {
+  complaint: string;
+  symptoms: string;
+  duration: string;
+  severity: number;
+  medications: string;
+  allergies: string;
+  history: string;
+};
+export type CareQuery = {
+  branch?: string;
+  visit?: string;
+  result?: string;
+  q?: string;
+  page?: string;
+};
+
+const roleByRoute = { reception: "RECEPTIONIST", doctor: "DOCTOR" };
+const title = {
+  reception: "Reception desk",
+  patient: "Patient portal",
+  doctor: "Clinical workstation",
+};
+const textBox = "mt-1 w-full rounded border border-border bg-white p-2";
+const panel = "space-y-3 rounded-xl border border-border bg-white p-4 sm:p-5";
+const words = (value: string) => value.replaceAll("_", " ");
+const labels = {
+  waiting: "Check in",
+  called: "Call patient",
+  cancelled: "Cancel appointment",
+  no_show: "Mark no-show",
+  in_consultation: "Start consultation",
+  completed: "Complete consultation",
+  in_review: "Submit for review",
+  approved: "Approve record",
+  released: "Release to patient",
+};
+const resultMessages = {
+  saved: "Changes saved.",
+  conflict:
+    "This email is already registered or the appointment slot was taken.",
+  unavailable:
+    "This slot or transition is unavailable. Refresh and check the latest status.",
+  failed: "The request could not be completed. Check your input and access.",
+};
+
+function Form({
+  route,
+  action,
+  location,
+  visit,
+  children,
+  label,
+}: {
+  route: Route;
+  action: string;
+  location: Context;
+  visit?: string;
+  children?: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <form action={saveCare} className="space-y-3">
+      <input type="hidden" name="route" value={route} />
+      <input type="hidden" name="action" value={action} />
+      <input
+        type="hidden"
+        name="organization"
+        value={location.organization_id}
+      />
+      <input type="hidden" name="location" value={location.branch_id} />
+      {visit && <input type="hidden" name="visit" value={visit} />}
+      {children}
+      <Button>{label}</Button>
+    </form>
+  );
+}
+
+function Field({
+  name,
+  label,
+  value,
+  type = "text",
+  required = false,
+  max = 120,
+}: {
+  name: string;
+  label: string;
+  value?: string | number;
+  type?: string;
+  required?: boolean;
+  max?: number;
+}) {
+  return (
+    <label className="block text-sm font-medium">
+      {label}
+      <input
+        className={textBox}
+        name={name}
+        type={type}
+        required={required}
+        defaultValue={value}
+        maxLength={max}
+        min={type === "number" ? 0 : undefined}
+        max={type === "number" ? 10 : undefined}
+      />
+    </label>
+  );
+}
+
+function TextArea({
+  name,
+  label,
+  value,
+  required = false,
+  max = 4000,
+}: {
+  name: string;
+  label: string;
+  value?: string;
+  required?: boolean;
+  max?: number;
+}) {
+  return (
+    <label className="block text-sm font-medium">
+      {label}
+      <textarea
+        className={textBox}
+        name={name}
+        rows={3}
+        maxLength={max}
+        defaultValue={value}
+        required={required}
+      />
+    </label>
+  );
+}
+
+function Select({
+  name,
+  label,
+  options,
+  required = true,
+}: {
+  name: string;
+  label: string;
+  options: { id: string; name: string }[];
+  required?: boolean;
+}) {
+  return (
+    <label className="block text-sm font-medium">
+      {label}
+      <select
+        className={textBox}
+        name={name}
+        required={required}
+        defaultValue=""
+      >
+        <option value="">
+          {required ? "Select" : "Keep existing appointments"}
+        </option>
+        {options.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function PatientForm({
+  location,
+  patient,
+}: {
+  location: Context;
+  patient?: Patient;
+}) {
+  return (
+    <Form
+      route="reception"
+      action="patient"
+      location={location}
+      label={patient ? "Save patient profile" : "Register patient"}
+    >
+      {patient && <input type="hidden" name="patient" value={patient.id} />}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field name="name" label="Full name" value={patient?.name} required />
+        {patient ? (
+          <p className="self-center break-all text-sm">
+            {patient.email}
+            <input type="hidden" name="email" value={patient.email} />
+          </p>
+        ) : (
+          <Field
+            name="email"
+            label="Patient account email"
+            type="email"
+            max={254}
+            required
+          />
+        )}
+        <Field name="phone" label="Phone" value={patient?.phone} max={60} />
+        <Field
+          name="emergency"
+          label="Emergency contact"
+          value={patient?.emergency_contact}
+        />
+      </div>
+    </Form>
+  );
+}
+
+function AvailabilityForm({
+  route,
+  location,
+  doctors,
+  user,
+}: {
+  route: "reception" | "doctor";
+  location: Context;
+  doctors: Doctor[];
+  user: string;
+}) {
+  return (
+    <section className={panel}>
+      <h2 className="text-lg font-semibold">Add availability</h2>
+      <Form route={route} action="slot" location={location} label="Add slot">
+        {route === "doctor" ? (
+          <input type="hidden" name="doctor" value={user} />
+        ) : (
+          <Select name="doctor" label="Doctor" options={doctors} />
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field
+            name="start"
+            label="Start (UTC)"
+            type="datetime-local"
+            required
+          />
+          <Field name="end" label="End (UTC)" type="datetime-local" required />
+        </div>
+      </Form>
+    </section>
+  );
+}
+
+function VisitAction({
+  route,
+  location,
+  visit,
+  next,
+}: {
+  route: Route;
+  location: Context;
+  visit: string;
+  next: keyof typeof labels;
+}) {
+  return (
+    <Form
+      route={route}
+      action="transition"
+      location={location}
+      visit={visit}
+      label={labels[next]}
+    >
+      <input type="hidden" name="next" value={next} />
+    </Form>
+  );
+}
+
+function IntakeForm({
+  location,
+  visit,
+  intake,
+}: {
+  location: Context;
+  visit: Visit;
+  intake: Intake | null;
+}) {
+  return (
+    <section className={panel}>
+      <h2 className="text-lg font-semibold">Visit intake</h2>
+      {["booked", "waiting", "called"].includes(visit.status) ? (
+        <Form
+          route="patient"
+          action="intake"
+          location={location}
+          visit={visit.id}
+          label="Confirm intake"
+        >
+          <TextArea
+            name="complaint"
+            label="Chief complaint"
+            value={intake?.complaint}
+            max={2000}
+            required
+          />
+          <TextArea name="symptoms" label="Symptoms" value={intake?.symptoms} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field name="duration" label="Duration" value={intake?.duration} />
+            <Field
+              name="severity"
+              label="Severity (0–10)"
+              value={intake?.severity ?? 0}
+              type="number"
+              required
+            />
+          </div>
+          <TextArea
+            name="medications"
+            label="Current medications"
+            value={intake?.medications}
+          />
+          <TextArea
+            name="allergies"
+            label="Allergies"
+            value={intake?.allergies}
+          />
+          <TextArea
+            name="history"
+            label="Relevant history"
+            value={intake?.history}
+          />
+          <label className="block text-sm">
+            <input type="checkbox" name="consent" required /> I confirm this
+            information and consent to share it with the clinical team.
+          </label>
+        </Form>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Intake closes when the consultation starts.
+        </p>
+      )}
+    </section>
+  );
+}
+
+const soap = [
+  ["subjective", "Subjective"],
+  ["objective", "Objective"],
+  ["assessment", "Assessment"],
+  ["plan", "Plan"],
+] as const;
+const rx = [
+  ["medication", "Medication"],
+  ["dosage", "Dosage"],
+  ["frequency", "Frequency"],
+  ["duration", "Duration"],
+  ["instructions", "Instructions"],
+] as const;
+
+function RecordView({ record }: { record: RecordRow }) {
+  return (
+    <article className="space-y-3 break-words print:break-inside-avoid">
+      <h3 className="font-semibold">Record version {record.version}</h3>
+      {soap.map(([key, label]) => (
+        <div key={key}>
+          <h4 className="text-sm font-semibold">{label}</h4>
+          <p className="whitespace-pre-wrap text-sm">{record[key]}</p>
+        </div>
+      ))}
+      {record.medication && (
+        <dl className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-sm">
+          {rx.map(([key, label]) => (
+            <div key={key}>
+              <dt className="font-semibold">{label}</dt>
+              <dd>{record[key]}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </article>
+  );
+}
+
+function DoctorRecord({
+  location,
+  visit,
+  record,
+  history,
+}: {
+  location: Context;
+  visit: Visit;
+  record?: RecordRow;
+  history: RecordRow[];
+}) {
+  const next =
+    record?.status === "draft"
+      ? "in_review"
+      : record?.status === "in_review"
+        ? "approved"
+        : record?.status === "approved"
+          ? "released"
+          : null;
+  return (
+    <section className={panel}>
+      <h2 className="text-lg font-semibold">Clinical documentation</h2>
+      {record && (
+        <div>
+          <p className="mb-3 text-sm capitalize text-muted-foreground">
+            {words(record.status ?? "")}
+          </p>
+          <RecordView record={record} />
+        </div>
+      )}
+      {next && record && (
+        <Form
+          route="doctor"
+          action="advance"
+          location={location}
+          visit={visit.id}
+          label={labels[next]}
+        >
+          <input type="hidden" name="next" value={next} />
+          <input type="hidden" name="record" value={record.id} />
+        </Form>
+      )}
+      {record?.status !== "in_review" && (
+        <details open={!record || record.status === "draft"}>
+          <summary className="cursor-pointer font-semibold">
+            {record && record.status !== "draft"
+              ? "Create amendment"
+              : "SOAP editor"}
+          </summary>
+          <Form
+            route="doctor"
+            action="record"
+            location={location}
+            visit={visit.id}
+            label="Save draft"
+          >
+            <input type="hidden" name="version" value={record?.version ?? 0} />
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {soap.map(([key, label]) => (
+                <TextArea
+                  key={key}
+                  name={key}
+                  label={label}
+                  value={record?.[key]}
+                  max={10000}
+                />
+              ))}
+            </div>
+            <TextArea
+              name="transcript"
+              label="Manual transcript (internal)"
+              value={record?.transcript}
+              max={20000}
+            />
+            <fieldset className="grid gap-3 sm:grid-cols-2">
+              <legend className="mb-2 text-sm font-semibold">
+                Optional manual prescription
+              </legend>
+              {rx.map(([key, label]) => (
+                <Field
+                  key={key}
+                  name={key}
+                  label={label}
+                  value={record?.[key]}
+                  max={
+                    key === "instructions"
+                      ? 1000
+                      : key === "medication"
+                        ? 200
+                        : 120
+                  }
+                />
+              ))}
+            </fieldset>
+          </Form>
+        </details>
+      )}
+      {history.length > 1 && (
+        <details>
+          <summary className="cursor-pointer font-semibold">
+            Version history
+          </summary>
+          <div className="mt-3 space-y-4">
+            {history.slice(1).map((row) => (
+              <RecordView key={row.id} record={row} />
+            ))}
+          </div>
+        </details>
+      )}
+    </section>
+  );
+}
+
+export async function CareWorkspace({
+  route,
+  query,
+}: {
+  route: Route;
+  query: CareQuery;
+}) {
+  const client = await createClient();
+  if (!client) redirect("/login");
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  if (!user) redirect("/login");
+  const scope = await client.rpc(
+    route === "patient" ? "care_portal_locations" : "care_locations",
+  );
+  if (scope.error) throw new Error("Care workspace access could not be loaded");
+  const locations = ((scope.data ?? []) as Context[]).filter(
+    (location) => route === "patient" || location.role === roleByRoute[route],
+  );
+  const location =
+    locations.find((item) => item.branch_id === query.branch) ??
+    (!query.branch ? locations[0] : undefined);
+  if (!location) {
+    if (query.branch || route !== "patient") notFound();
+    return (
+      <section className="wrap space-y-4 py-12">
+        <h1 className="text-3xl font-bold">Patient portal</h1>
+        <p>
+          Ask your clinic to register your verified account email. Your clinic
+          and appointments will appear here.
+        </p>
+        <Link href="/workspace" className="text-primary underline">
+          Account workspace
+        </Link>
+      </section>
+    );
+  }
+  const routeUrl = (visit?: string) =>
+    `/${route}?branch=${location.branch_id}${visit ? `&visit=${visit}` : ""}`;
+  const pageNumber = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(10000)
+    .catch(1)
+    .parse(query.page ?? 1);
+  const offset = (pageNumber - 1) * 20;
+  let patientQuery = client
+    .from("care_patients")
+    .select("id,patient_number,name,email,phone,emergency_contact", {
+      count: "exact",
+    })
+    .eq("organization_id", location.organization_id)
+    .eq("branch_id", location.branch_id)
+    .order("name")
+    .order("id")
+    .range(offset, offset + 19);
+  const search =
+    typeof query.q === "string" ? query.q.trim().slice(0, 120) : "";
+  if (search)
+    patientQuery = patientQuery.ilike(
+      "name",
+      `%${search.replace(/[\\%_]/g, "\\$&")}%`,
+    );
+  const [
+    patientsResponse,
+    visitsResponse,
+    slotsResponse,
+    doctorResponse,
+    releasedResponse,
+  ] = await Promise.all([
+    route === "reception"
+      ? patientQuery
+      : route === "patient"
+        ? client
+            .from("care_patients")
+            .select("id,patient_number,name,email,phone,emergency_contact")
+            .eq("id", location.patient_id!)
+        : Promise.resolve(null),
+    client
+      .from("care_visit_list")
+      .select(
+        "id,patient_id,patient_name,patient_number,status,queue_token,checked_in_at,starts_at,doctor_id",
+      )
+      .eq("organization_id", location.organization_id)
+      .eq("branch_id", location.branch_id)
+      .order("starts_at", { ascending: false })
+      .limit(50),
+    route !== "doctor"
+      ? client.rpc("care_open_slots", {
+          target: location.organization_id,
+          branch: location.branch_id,
+        })
+      : Promise.resolve(null),
+    route !== "doctor"
+      ? client.rpc("care_doctors", {
+          target: location.organization_id,
+          branch: location.branch_id,
+        })
+      : Promise.resolve(null),
+    route === "patient"
+      ? client.rpc("care_released_records")
+      : Promise.resolve(null),
+  ]);
+  if (
+    [
+      patientsResponse,
+      visitsResponse,
+      slotsResponse,
+      doctorResponse,
+      releasedResponse,
+    ].some((result) => result?.error)
+  )
+    throw new Error("Care workspace data could not be loaded");
+  const patients = (patientsResponse?.data ?? []) as Patient[];
+  const visits = (visitsResponse.data ?? []) as Visit[];
+  const slots = (slotsResponse?.data ?? []) as Slot[];
+  const doctors = (doctorResponse?.data ?? []) as Doctor[];
+  const selectedId = z.uuid().safeParse(query.visit);
+  const detail =
+    selectedId.success && route !== "reception"
+      ? await client
+          .from("care_visit_list")
+          .select(
+            "id,patient_id,patient_name,patient_number,status,queue_token,checked_in_at,starts_at,doctor_id",
+          )
+          .eq("id", selectedId.data)
+          .eq("organization_id", location.organization_id)
+          .eq("branch_id", location.branch_id)
+          .maybeSingle()
+      : null;
+  if (detail?.error) throw new Error("Appointment could not be loaded");
+  const selected = detail?.data as Visit | undefined;
+  if (query.visit && route !== "reception" && !selected) notFound();
+  const [intakeResponse, recordResponse, demographicsResponse] = selected
+    ? await Promise.all([
+        client
+          .from("care_intake")
+          .select(
+            "complaint,symptoms,duration,severity,medications,allergies,history",
+          )
+          .eq("visit_id", selected.id)
+          .maybeSingle(),
+        route === "doctor"
+          ? client
+              .from("care_records")
+              .select("*")
+              .eq("visit_id", selected.id)
+              .order("version", { ascending: false })
+              .limit(20)
+          : Promise.resolve(null),
+        route === "doctor"
+          ? client
+              .from("care_patients")
+              .select("id,patient_number,name,email,phone,emergency_contact")
+              .eq("id", selected.patient_id)
+              .maybeSingle()
+          : Promise.resolve(null),
+      ])
+    : [null, null, null];
+  if (
+    [intakeResponse, recordResponse, demographicsResponse].some(
+      (result) => result?.error,
+    )
+  )
+    throw new Error("Visit documentation could not be loaded");
+  const intake = intakeResponse?.data as Intake | null;
+  const history = (recordResponse?.data ?? []) as RecordRow[];
+  const demographics = demographicsResponse?.data as Patient | null;
+  const date = new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: location.timezone,
+  });
+  const slotOptions = slots.map((slot) => ({
+    id: slot.id,
+    name: `${date.format(new Date(slot.starts_at))} · ${doctors.find((doctor) => doctor.id === slot.doctor_id)?.name ?? "Doctor"}`,
+  }));
+  const queue = visits
+    .filter((visit) =>
+      ["waiting", "called", "in_consultation"].includes(visit.status),
+    )
+    .sort((a, b) =>
+      (a.checked_in_at ?? a.starts_at).localeCompare(
+        b.checked_in_at ?? b.starts_at,
+      ),
+    );
+  const pageHref = (next: number) =>
+    `${routeUrl()}&page=${next}${search ? `&q=${encodeURIComponent(search)}` : ""}`;
+  const status =
+    typeof query.result === "string" &&
+    Object.hasOwn(resultMessages, query.result)
+      ? resultMessages[query.result as keyof typeof resultMessages]
+      : null;
+
+  return (
+    <div className="wrap space-y-6 py-8">
+      <header className="space-y-3 rounded-xl border border-border bg-white p-5 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Brand size="small" />
+          <Link href="/workspace" className="text-sm text-primary underline">
+            Account workspace
+          </Link>
+        </div>
+        <div>
+          <p className="text-sm text-muted-foreground">
+            {location.clinic} · {location.branch} · {location.timezone}
+          </p>
+          <h1 className="text-3xl font-bold">{title[route]}</h1>
+        </div>
+        {locations.length > 1 && (
+          <nav aria-label="Clinic branches" className="flex flex-wrap gap-3">
+            {locations.map((item) => (
+              <Link
+                key={item.branch_id}
+                href={`/${route}?branch=${item.branch_id}`}
+                aria-current={
+                  item.branch_id === location.branch_id ? "page" : undefined
+                }
+                className="rounded border border-border px-2 py-1 text-sm text-primary"
+              >
+                {item.clinic} · {item.branch}
+              </Link>
+            ))}
+          </nav>
+        )}
+      </header>
+      {status && (
+        <p role="status" className="rounded border border-border bg-white p-3">
+          {status}
+        </p>
+      )}
+
+      {route === "reception" && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section className={panel}>
+            <h2 className="text-lg font-semibold">Patient registration</h2>
+            <PatientForm location={location} />
+          </section>
+          <AvailabilityForm
+            route={route}
+            location={location}
+            doctors={doctors}
+            user={user.id}
+          />
+          <section className={panel}>
+            <h2 className="text-lg font-semibold">Patient directory</h2>
+            <form className="flex items-end gap-2">
+              <input type="hidden" name="branch" value={location.branch_id} />
+              <Field name="q" label="Find patients by name" value={search} />
+              <Button variant="outline">Search</Button>
+            </form>
+            {!patients.length && <p className="text-sm">No patients found.</p>}
+            {patients.map((patient) => (
+              <details
+                key={patient.id}
+                className="rounded border border-border p-3"
+              >
+                <summary className="cursor-pointer font-medium">
+                  {patient.name} · #{patient.patient_number}
+                </summary>
+                <PatientForm location={location} patient={patient} />
+              </details>
+            ))}
+            <nav
+              className="flex gap-4 text-sm text-primary"
+              aria-label="Patient pages"
+            >
+              {pageNumber > 1 && (
+                <Link href={pageHref(pageNumber - 1)}>Previous</Link>
+              )}
+              {(patientsResponse?.count ?? 0) > offset + 20 && (
+                <Link href={pageHref(pageNumber + 1)}>Next</Link>
+              )}
+            </nav>
+          </section>
+          <section className={panel}>
+            <h2 className="text-lg font-semibold">Book or reschedule</h2>
+            {!slots.length ? (
+              <p className="text-sm">
+                Add doctor availability to offer a slot.
+              </p>
+            ) : (
+              <Form
+                route={route}
+                action="book"
+                location={location}
+                label="Save appointment"
+              >
+                <Select
+                  name="patient"
+                  label="Patient from this page"
+                  options={patients.map((patient) => ({
+                    id: patient.id,
+                    name: patient.name,
+                  }))}
+                />
+                <Select
+                  name="slot"
+                  label="Available slot"
+                  options={slotOptions}
+                />
+                <Select
+                  name="replace"
+                  label="Replace a booked appointment"
+                  options={visits
+                    .filter((visit) => visit.status === "booked")
+                    .map((visit) => ({
+                      id: visit.id,
+                      name: `${visit.patient_name} · ${date.format(new Date(visit.starts_at))}`,
+                    }))}
+                  required={false}
+                />
+              </Form>
+            )}
+          </section>
+        </div>
+      )}
+
+      {route === "patient" && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section className={panel}>
+            <h2 className="text-lg font-semibold">My profile</h2>
+            <p>
+              {patients[0]?.name} · #{patients[0]?.patient_number}
+            </p>
+            <p className="break-all text-sm text-muted-foreground">
+              {patients[0]?.email}
+            </p>
+          </section>
+          <section className={panel}>
+            <h2 className="text-lg font-semibold">Book an appointment</h2>
+            {!slots.length ? (
+              <p className="text-sm">
+                No slots are currently available for this branch.
+              </p>
+            ) : (
+              <Form
+                route={route}
+                action="book"
+                location={location}
+                label="Book appointment"
+              >
+                <input
+                  type="hidden"
+                  name="patient"
+                  value={location.patient_id}
+                />
+                <Select
+                  name="slot"
+                  label="Available doctor and time"
+                  options={slotOptions}
+                />
+                <Select
+                  name="replace"
+                  label="Reschedule an existing booking"
+                  options={visits
+                    .filter((visit) => visit.status === "booked")
+                    .map((visit) => ({
+                      id: visit.id,
+                      name: date.format(new Date(visit.starts_at)),
+                    }))}
+                  required={false}
+                />
+              </Form>
+            )}
+          </section>
+          {selected && (
+            <IntakeForm location={location} visit={selected} intake={intake} />
+          )}
+          <section className={panel}>
+            <h2 className="text-lg font-semibold">Released records</h2>
+            {!releasedResponse?.data?.length ? (
+              <p className="text-sm">
+                Your clinician-released records will appear here.
+              </p>
+            ) : (
+              (releasedResponse.data as RecordRow[]).map((record) => (
+                <details
+                  key={record.id}
+                  className="rounded border border-border p-3"
+                >
+                  <summary className="cursor-pointer font-medium">
+                    Version {record.version} ·{" "}
+                    {date.format(new Date(record.released_at!))}
+                  </summary>
+                  <RecordView record={record} />
+                </details>
+              ))
+            )}
+          </section>
+        </div>
+      )}
+
+      {route === "doctor" && (
+        <AvailabilityForm
+          route={route}
+          location={location}
+          doctors={[]}
+          user={user.id}
+        />
+      )}
+      {route === "doctor" && selected && (
+        <div className="grid gap-5 lg:grid-cols-[1fr_2fr]">
+          <section className={panel}>
+            <h2 className="text-lg font-semibold">{selected.patient_name}</h2>
+            <p className="text-sm text-muted-foreground">
+              Patient #{selected.patient_number} · {words(selected.status)}
+            </p>
+            {demographics && (
+              <p className="break-all text-sm">
+                {demographics.email} · {demographics.phone}
+              </p>
+            )}
+            {intake ? (
+              <dl className="space-y-2 text-sm">
+                {Object.entries(intake).map(([item, value]) => (
+                  <div key={item}>
+                    <dt className="font-semibold capitalize">{item}</dt>
+                    <dd className="whitespace-pre-wrap break-words">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-sm">No intake has been confirmed.</p>
+            )}
+            {["waiting", "called"].includes(selected.status) && (
+              <VisitAction
+                route={route}
+                location={location}
+                visit={selected.id}
+                next="in_consultation"
+              />
+            )}
+            {selected.status === "in_consultation" && (
+              <VisitAction
+                route={route}
+                location={location}
+                visit={selected.id}
+                next="completed"
+              />
+            )}
+          </section>
+          {["in_consultation", "completed"].includes(selected.status) && (
+            <DoctorRecord
+              location={location}
+              visit={selected}
+              record={history[0]}
+              history={history}
+            />
+          )}
+        </div>
+      )}
+
+      {route !== "patient" && (
+        <section className={panel}>
+          <h2 className="text-lg font-semibold">Current queue</h2>
+          {!queue.length && (
+            <p className="text-sm">
+              No patients are waiting or in consultation.
+            </p>
+          )}
+          <ul className="divide-y divide-border">
+            {queue.map((visit) => (
+              <li
+                key={visit.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-3"
+              >
+                <p>
+                  #{visit.queue_token} · {visit.patient_name} ·{" "}
+                  {words(visit.status)}
+                </p>
+                {route === "doctor" ? (
+                  <Link
+                    className="text-primary underline"
+                    href={routeUrl(visit.id)}
+                  >
+                    Open encounter
+                  </Link>
+                ) : (
+                  visit.status === "waiting" && (
+                    <VisitAction
+                      route={route}
+                      location={location}
+                      visit={visit.id}
+                      next="called"
+                    />
+                  )
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section className={panel}>
+        <h2 className="text-lg font-semibold">Appointments</h2>
+        {!visits.length && (
+          <p className="text-sm">No appointments for this branch.</p>
+        )}
+        <ul className="divide-y divide-border">
+          {visits.map((visit) => (
+            <li
+              key={visit.id}
+              className="flex flex-wrap items-center justify-between gap-3 py-3"
+            >
+              <div>
+                <p className="font-medium">
+                  {route === "patient"
+                    ? date.format(new Date(visit.starts_at))
+                    : visit.patient_name}
+                </p>
+                <p className="text-sm capitalize text-muted-foreground">
+                  {route !== "patient" &&
+                    `${date.format(new Date(visit.starts_at))} · `}
+                  {words(visit.status)}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {route !== "reception" && (
+                  <Link
+                    href={routeUrl(visit.id)}
+                    className="text-sm text-primary underline"
+                  >
+                    {route === "doctor" ? "Open encounter" : "Open intake"}
+                  </Link>
+                )}
+                {visit.status === "booked" && route !== "doctor" && (
+                  <VisitAction
+                    route={route}
+                    location={location}
+                    visit={visit.id}
+                    next="cancelled"
+                  />
+                )}
+                {route === "reception" && visit.status === "booked" && (
+                  <>
+                    <VisitAction
+                      route={route}
+                      location={location}
+                      visit={visit.id}
+                      next="waiting"
+                    />
+                    <VisitAction
+                      route={route}
+                      location={location}
+                      visit={visit.id}
+                      next="no_show"
+                    />
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}

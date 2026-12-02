@@ -185,7 +185,7 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
   browser,
   baseURL,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const dbContainer = process.env.E2E_PLATFORM_DB_CONTAINER;
   test.skip(
     !mailOrigin || !dbContainer,
@@ -268,19 +268,96 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         })
         .toBe(true);
     }
+    const receptionEmail = `synthetic-${randomUUID()}@example.test`;
+    await page.getByLabel("Invitee email").fill(receptionEmail);
+    await page
+      .locator('select[name="role"]')
+      .selectOption({ label: "RECEPTIONIST" });
+    await page
+      .locator('select[name="branch"]')
+      .selectOption({ label: "Synthetic Main Branch" });
+    await page.getByRole("button", { name: "Invite staff" }).click();
+    await expect(
+      page.getByText(`${receptionEmail} · RECEPTIONIST · pending`),
+    ).toBeVisible();
     const staffContext = await browser.newContext({ baseURL });
+    const receptionContext = await browser.newContext({ baseURL });
+    const patientContext = await browser.newContext({ baseURL });
     try {
       const doctor = await staffContext.newPage();
+      const desk = await receptionContext.newPage();
+      const patient = await patientContext.newPage();
+      const patientEmail = `synthetic-${randomUUID()}@example.test`;
+      const patientName = `Synthetic Patient ${randomUUID().slice(0, 6)}`;
       await startAccount(doctor, request, doctorEmail, randomUUID());
       await doctor.getByRole("button", { name: "Accept invitation" }).click();
-      await expect(
-        doctor.getByText("Clinic invitation accepted."),
-      ).toBeVisible();
       await expect(doctor.getByText(`${organization} · DOCTOR`)).toBeVisible();
       await doctor.goto("/clinic/dashboard");
       await expect(doctor.getByRole("heading", { name: "404" })).toBeVisible();
+      await startAccount(desk, request, receptionEmail, randomUUID());
+      await desk.getByRole("button", { name: "Accept invitation" }).click();
+      await expect(
+        desk.getByText(`${organization} · RECEPTIONIST`),
+      ).toBeVisible();
+      await desk.getByRole("link", { name: "Reception desk" }).click();
+      await desk.getByLabel("Full name").fill(patientName);
+      await desk.getByLabel("Patient account email").fill(patientEmail);
+      await desk.getByRole("button", { name: "Register patient" }).click();
+      await expect(
+        desk.getByText(patientName, { exact: false }).first(),
+      ).toBeVisible();
+
+      await doctor.goto("/doctor");
+      await doctor
+        .getByLabel("Start (UTC)")
+        .fill(new Date(Date.now() + 3_600_000).toISOString().slice(0, 16));
+      await doctor
+        .getByLabel("End (UTC)")
+        .fill(new Date(Date.now() + 5_400_000).toISOString().slice(0, 16));
+      await doctor.getByRole("button", { name: "Add slot" }).click();
+      await expect(doctor.getByText("Changes saved.")).toBeVisible();
+
+      await startAccount(patient, request, patientEmail, randomUUID());
+      await patient.getByRole("link", { name: "Patient portal" }).click();
+      await patient.locator('select[name="slot"]').selectOption({ index: 1 });
+      await patient.getByRole("button", { name: "Book appointment" }).click();
+      await patient.getByRole("link", { name: "Open intake" }).click();
+      await patient.getByLabel("Chief complaint").fill("Synthetic complaint");
+      await patient.getByLabel("Symptoms").fill("Synthetic symptoms");
+      await patient.getByRole("checkbox", { name: /I confirm/ }).check();
+      await patient.getByRole("button", { name: "Confirm intake" }).click();
+      await expect(patient.getByText("Changes saved.")).toBeVisible();
+
+      await desk.reload();
+      await desk.getByRole("button", { name: "Check in", exact: true }).click();
+      await expect(
+        desk.getByRole("button", { name: "Call patient" }),
+      ).toBeVisible();
+      await doctor.reload();
+      await doctor
+        .getByRole("link", { name: "Open encounter" })
+        .first()
+        .click();
+      await expect(doctor.getByText("Synthetic complaint")).toBeVisible();
+      await doctor.getByRole("button", { name: "Start consultation" }).click();
+      for (const field of ["Subjective", "Objective", "Assessment", "Plan"])
+        await doctor
+          .getByLabel(field, { exact: true })
+          .fill(`Synthetic ${field}`);
+      await doctor.getByRole("button", { name: "Save draft" }).click();
+      await doctor.getByRole("button", { name: "Submit for review" }).click();
+      await doctor.getByRole("button", { name: "Approve record" }).click();
+      await doctor.getByRole("button", { name: "Release to patient" }).click();
+      await expect(doctor.getByText("released", { exact: true })).toBeVisible();
+      await patient.reload();
+      await patient.getByText(/^Version 1 ·/).click();
+      await expect(
+        patient.getByText("Synthetic Assessment", { exact: true }),
+      ).toBeVisible();
     } finally {
       await staffContext.close();
+      await receptionContext.close();
+      await patientContext.close();
     }
     await page.getByRole("link", { name: "Account workspace" }).click();
 

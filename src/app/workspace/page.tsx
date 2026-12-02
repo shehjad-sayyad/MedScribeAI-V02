@@ -62,6 +62,30 @@ export default async function Page({
           <Button variant="outline">Sign out</Button>
         </form>
       </div>
+      <nav
+        aria-label="Patient care workspaces"
+        className="mt-5 flex flex-wrap gap-4 text-sm"
+      >
+        <Link className="text-primary underline" href="/patient">
+          Patient portal
+        </Link>
+        {(data ?? []).some(
+          (membership: { role_name: string }) =>
+            membership.role_name === "RECEPTIONIST",
+        ) && (
+          <Link className="text-primary underline" href="/reception">
+            Reception desk
+          </Link>
+        )}
+        {(data ?? []).some(
+          (membership: { role_name: string }) =>
+            membership.role_name === "DOCTOR",
+        ) && (
+          <Link className="text-primary underline" href="/doctor">
+            Clinical workstation
+          </Link>
+        )}
+      </nav>
       {query.invite && (
         <p role="status" className="mt-4 text-sm">
           {query.invite === "accepted"

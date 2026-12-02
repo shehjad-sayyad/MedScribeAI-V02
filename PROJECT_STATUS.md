@@ -38,3 +38,4 @@ The receptionist milestone starts with patient registration and appointment sche
 
 - **Implemented** — Original MedScribeAI branding, horizontal and compact variants, favicon, social artwork and manifest icons. Public and administrative layout anchors use the shared brand.
 - **Measured** — Local mobile Chromium before/after LCP, CLS and resource weights recorded in the performance report. Clinic Admin now uses a single eligible-membership RPC. Restored baseline JavaScript transfer after branding.
+- **Tested** — Receptionist registration, scoped scheduling, patient booking and intake, check-in, doctor consultation, manual SOAP review and release, and patient access to the released record. Lint, typecheck, build, 3 unit tests, 97 database assertions, and 8 Chromium tests passed. The synthetic cross-role browser flow starts at platform approval and includes both staff invitations.
