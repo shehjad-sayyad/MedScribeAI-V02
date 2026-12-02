@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { acceptClinicInvitation } from "./actions";
 import { signOut } from "@/app/auth/actions";
 import { OrganizationRequest } from "@/components/organization-request";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ export const metadata = { title: "Workspace", robots: { index: false } };
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ signout?: string }>;
+  searchParams: Promise<{ signout?: string; invite?: string }>;
 }) {
   const client = await createClient();
   if (!client) redirect("/login");
@@ -21,7 +22,7 @@ export default async function Page({
   } = await client.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data, error }, requests, operator] = await Promise.all([
+  const [{ data, error }, requests, operator, invitations] = await Promise.all([
     client.rpc("my_organization_memberships"),
     client
       .from("organization_requests")
@@ -30,6 +31,7 @@ export default async function Page({
       .order("created_at", { ascending: false })
       .limit(20),
     client.rpc("is_platform_operator"),
+    client.rpc("my_clinic_invitations"),
   ]);
   const query = await searchParams;
 
@@ -60,6 +62,37 @@ export default async function Page({
           <Button variant="outline">Sign out</Button>
         </form>
       </div>
+      {query.invite && (
+        <p role="status" className="mt-4 text-sm">
+          {query.invite === "accepted"
+            ? "Clinic invitation accepted."
+            : "The invitation could not be accepted. It may be expired, revoked, or limited by the subscription."}
+        </p>
+      )}
+      {invitations.data?.length ? (
+        <section className="mt-5 space-y-3 rounded-xl border border-border bg-white p-5">
+          <h2 className="font-bold">Clinic invitations</h2>
+          {invitations.data.map(
+            (invite: {
+              id: string;
+              organization_name: string;
+              role_name: string;
+            }) => (
+              <form
+                action={acceptClinicInvitation}
+                key={invite.id}
+                className="flex flex-wrap items-center justify-between gap-3"
+              >
+                <input type="hidden" name="invitation" value={invite.id} />
+                <span>
+                  {invite.organization_name} · {invite.role_name}
+                </span>
+                <Button>Accept invitation</Button>
+              </form>
+            ),
+          )}
+        </section>
+      ) : null}
       {query.signout === "failed" && (
         <p role="alert" className="mt-4 text-red-700">
           Sign-out could not be completed. Try again.

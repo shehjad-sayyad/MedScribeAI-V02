@@ -1,6 +1,6 @@
 # MedScribeAI 2.0
 
-MedScribeAI is an academic healthcare software prototype. The current implementation includes the public site, Supabase-backed contact and demo requests, account flows, and tenant membership and onboarding, and MFA-protected platform administration for organization status, manual subscriptions and audit history. Use synthetic patient data only.
+MedScribeAI is an academic healthcare software prototype. The current implementation includes the public site, Supabase-backed contact and demo requests, account flows, and tenant membership and onboarding, and MFA-protected platform administration for organization status, manual subscriptions and audit history. Approved Clinic Admins can configure branches and departments, manage team roles, and invite staff. Use synthetic patient data only.
 
 ## Run locally
 
@@ -24,3 +24,5 @@ pnpm test:e2e
 For the browser suite, install Chromium with `pnpm exec playwright install chromium` or set `E2E_CHROMIUM_PATH` to a compatible installed executable. To run database policy tests against the local Supabase stack, use `pnpm exec supabase test db`.
 
 See the [development plan](DEVELOPMENT_PLAN.md) and [implementation tracker](PROJECT_STATUS.md) for scope and verification.
+
+See the [Clinic Admin guide](docs/user-guides/CLINIC_ADMIN.md) for the onboarding and staff workflows.

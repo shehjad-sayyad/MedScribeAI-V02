@@ -185,6 +185,7 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
   browser,
   baseURL,
 }) => {
+  test.setTimeout(90_000);
   const dbContainer = process.env.E2E_PLATFORM_DB_CONTAINER;
   test.skip(
     !mailOrigin || !dbContainer,
@@ -230,6 +231,58 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       page.getByText(`${organization} · CLINIC_ADMIN`),
     ).toBeVisible();
     await expect(page.getByText(`${organization} · approved`)).toBeVisible();
+    await page.getByRole("link", { name: "Open clinic workspace" }).click();
+    await page.getByRole("link", { name: "Branches", exact: true }).click();
+    await page.getByLabel("Branch name").fill("Synthetic Main Branch");
+    await page.getByLabel("Address").fill("Synthetic Street");
+    await page
+      .getByRole("button", { name: "Save", exact: true })
+      .first()
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Synthetic Main Branch" }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Invitations", exact: true }).click();
+    const doctorEmail = `synthetic-${randomUUID()}@example.test`;
+    await page.getByLabel("Invitee email").fill(doctorEmail);
+    await page.locator('select[name="role"]').selectOption({ label: "DOCTOR" });
+    await page
+      .locator('select[name="branch"]')
+      .selectOption({ label: "Synthetic Main Branch" });
+    await page.getByRole("button", { name: "Invite staff" }).click();
+    await expect(
+      page.getByText(`${doctorEmail} · DOCTOR · pending`),
+    ).toBeVisible();
+    if (process.env.CLINIC_LOCAL_MAILPIT === "true") {
+      await expect
+        .poll(async () => {
+          const mail = await request.get(
+            new URL("/api/v1/search", mailOrigin!).href,
+            { params: { query: `to:${doctorEmail}` } },
+          );
+          const result: { messages?: { Subject: string }[] } =
+            await mail.json();
+          return result.messages?.some(
+            (message) => message.Subject === "MedScribeAI clinic invitation",
+          );
+        })
+        .toBe(true);
+    }
+    const staffContext = await browser.newContext({ baseURL });
+    try {
+      const doctor = await staffContext.newPage();
+      await startAccount(doctor, request, doctorEmail, randomUUID());
+      await doctor.getByRole("button", { name: "Accept invitation" }).click();
+      await expect(
+        doctor.getByText("Clinic invitation accepted."),
+      ).toBeVisible();
+      await expect(doctor.getByText(`${organization} · DOCTOR`)).toBeVisible();
+      await doctor.goto("/clinic/dashboard");
+      await expect(doctor.getByRole("heading", { name: "404" })).toBeVisible();
+    } finally {
+      await staffContext.close();
+    }
+    await page.getByRole("link", { name: "Account workspace" }).click();
 
     await admin.getByRole("link", { name: organization, exact: true }).click();
     await expect(

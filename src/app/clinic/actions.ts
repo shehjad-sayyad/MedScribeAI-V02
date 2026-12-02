@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { siteUrl } from "@/lib/config";
 
 const uuid = z.uuid();
 const field = (form: FormData, name: string) =>
@@ -66,4 +67,91 @@ export async function saveClinic(form: FormData) {
         : "saved";
   revalidatePath("/clinic", "layout");
   redirect(`/clinic/${section}?organization=${target}&result=${outcome}`);
+}
+
+export async function manageClinicTeam(form: FormData) {
+  const target = uuid.parse(form.get("organization"));
+  const action = z
+    .enum(["invite", "revoke", "role", "member"])
+    .parse(form.get("action"));
+  const section = z
+    .enum(["invitations", "roles", "staff", "doctors", "schedules"])
+    .parse(form.get("section"));
+  const client = await createClient();
+  if (!client || !(await client.auth.getUser()).data.user) redirect("/login");
+
+  const optionalId = (key: string) =>
+    z.union([uuid, z.literal("")]).parse(field(form, key)) || null;
+  const bounded = (name: string, max: number) =>
+    z.string().max(max).parse(field(form, name));
+  let error: { code: string } | null;
+  let savedWithoutMail = false;
+
+  if (action === "invite") {
+    const recipient = z.email().max(254).parse(field(form, "email"));
+    ({ error } = await client.rpc("invite_clinic_staff", {
+      target,
+      recipient,
+      selected_role: uuid.parse(form.get("role")),
+      branch: optionalId("branch"),
+    }));
+    if (!error) {
+      savedWithoutMail = !(await notifyClinicInvite(recipient));
+    }
+  } else if (action === "revoke") {
+    ({ error } = await client.rpc("revoke_clinic_invitation", {
+      target,
+      invitation: uuid.parse(form.get("id")),
+    }));
+  } else if (action === "role") {
+    ({ error } = await client.rpc("save_clinic_role", {
+      target,
+      selected_role: optionalId("id"),
+      label: z.string().min(2).max(100).parse(field(form, "label")),
+      grants: z.array(z.string().max(100)).max(100).parse(form.getAll("grant")),
+    }));
+  } else {
+    ({ error } = await client.rpc("save_clinic_staff", {
+      target,
+      member: uuid.parse(form.get("id")),
+      selected_role: uuid.parse(form.get("role")),
+      branch: optionalId("branch"),
+      department: optionalId("department"),
+      label: bounded("label", 100),
+      discipline: bounded("specialty", 100),
+      hours: bounded("availability", 300),
+      enabled: form.get("active") === "on",
+    }));
+  }
+
+  const result =
+    error?.code === "23505"
+      ? "duplicate"
+      : error
+        ? "failed"
+        : savedWithoutMail
+          ? "invite-inbox"
+          : "saved";
+  revalidatePath("/clinic", "layout");
+  redirect(`/clinic/${section}?organization=${target}&result=${result}`);
+}
+
+async function notifyClinicInvite(email: string) {
+  if (process.env.CLINIC_LOCAL_MAILPIT !== "true") return false;
+  try {
+    const response = await fetch("http://127.0.0.1:54324/api/v1/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        From: { Email: "clinic@example.test", Name: "MedScribeAI" },
+        To: [{ Email: email }],
+        Subject: "MedScribeAI clinic invitation",
+        Text: `Sign in using this verified email address to review your clinic invitation: ${new URL("/workspace", siteUrl).href}`,
+      }),
+      signal: AbortSignal.timeout(3000),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }

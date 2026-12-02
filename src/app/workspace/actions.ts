@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,4 +25,15 @@ export async function requestOrganization(
   if (error) return { error: "The request could not be submitted." };
   revalidatePath("/workspace");
   return { message: "Organization onboarding request submitted." };
+}
+
+export async function acceptClinicInvitation(form: FormData) {
+  const invitation = z.uuid().parse(form.get("invitation"));
+  const client = await createClient();
+  if (!client || !(await client.auth.getUser()).data.user) redirect("/login");
+  const { error } = await client.rpc("accept_clinic_invitation", {
+    invitation,
+  });
+  revalidatePath("/workspace");
+  redirect(error ? "/workspace?invite=failed" : "/workspace?invite=accepted");
 }

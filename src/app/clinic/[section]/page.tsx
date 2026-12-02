@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { saveClinic } from "../actions";
+import { ClinicTeam } from "../team";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -98,7 +99,12 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ section: string }>;
-  searchParams: Promise<{ organization?: string; result?: string; q?: string }>;
+  searchParams: Promise<{
+    organization?: string;
+    result?: string;
+    q?: string;
+    duplicate?: string;
+  }>;
 }) {
   const { section: segment } = await params;
   if (!Object.hasOwn(sections, segment)) notFound();
@@ -212,7 +218,11 @@ export default async function Page({
               ? "Changes saved."
               : query.result === "limit"
                 ? "The subscription limits active branches."
-                : "Changes could not be saved."}
+                : query.result === "duplicate"
+                  ? "A record or pending invitation already exists."
+                  : query.result === "invite-inbox"
+                    ? "Invitation saved in the recipient’s workspace inbox. Email delivery is unavailable."
+                    : "Changes could not be saved."}
           </p>
         )}
         {section === "dashboard" && (
@@ -397,6 +407,24 @@ export default async function Page({
             ))}
           </>
         )}
+        {[
+          "dashboard",
+          "staff",
+          "doctors",
+          "schedules",
+          "invitations",
+          "roles",
+          "permissions",
+        ].includes(section) && (
+          <ClinicTeam
+            organization={organization}
+            section={section}
+            branches={branches.data}
+            departments={departments.data}
+            search={typeof query.q === "string" ? query.q : ""}
+            duplicate={query.duplicate}
+          />
+        )}
         {![
           "dashboard",
           "organization",
@@ -404,6 +432,12 @@ export default async function Page({
           "branches",
           "departments",
           "audit",
+          "staff",
+          "doctors",
+          "schedules",
+          "invitations",
+          "roles",
+          "permissions",
         ].includes(section) && (
           <p className="rounded-lg border border-border bg-white p-4 text-sm text-muted-foreground">
             This module is pending.

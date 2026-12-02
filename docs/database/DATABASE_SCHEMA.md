@@ -20,3 +20,7 @@ erDiagram
 Platform operator assignments are stored in `platform_operators`. The platform review function provisions approved tenants transactionally. `platform_onboarding_audit` and `platform_organization_status_audit` store review and status changes, including the actor ID and timestamp.
 
 `platform_plans` stores plan metadata and limits. `organization_subscriptions` holds one current manual assignment per organization and validates trial dates. Changes are recorded in `platform_plan_audit`. All three tables are restricted to MFA-verified platform operators.
+
+## Clinic administration
+
+Clinic branches and departments are tenant-scoped. Composite foreign keys bind department branches, role assignments, invitations and staff scope to the same organization. A staff membership can carry one branch and one department; branch-scoped permission checks reject organization-wide use. The clinic invitation directory uses RLS and reports expired states from database time. Administrative writes append events to the clinic audit log.
