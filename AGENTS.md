@@ -5,3 +5,14 @@ Use Next.js App Router, strict TypeScript, pnpm, and Supabase PostgreSQL, Auth a
 Use synthetic fixtures only. Keep credentials out of Git, output and browser bundles. Never require paid services or external AI for clinical workflows. Clinicians must review and approve records before patient release. Keep AI disabled until explicitly authorized.
 
 Implement phases in order and maintain PROJECT_STATUS.md with checks and gaps. Preserve unrelated changes. Run lint, type checking, relevant tests and a production build before marking work verified.
+
+## Source code persistence and backup
+
+After each major development phase:
+
+1. Save all source files, run the relevant tests and build, and record the results and remaining gaps in `PROJECT_STATUS.md`.
+2. Review the Git diff and staged files. Exclude secrets, credentials, generated dependencies, and build outputs.
+3. Create a meaningful commit and push it to the authorized GitHub development branch. Verify that the remote branch contains the commit and report the branch name and full commit hash.
+4. If the push is unavailable, tell the user promptly and provide a verified, recoverable source archive when possible. Exclude secrets and generated files from the archive.
+
+Preserve the source outside the temporary workspace before reporting a phase as delivered. Never force-push, rewrite repository history, or expose credentials.
