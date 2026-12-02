@@ -54,11 +54,11 @@ export default function RootLayout({
           </div>
         </header>
         <main id="main">{children}</main>
-        <footer className="border-t border-border bg-white py-10">
+        <footer className="border-t border-border bg-[#0B1F3A] py-10 text-slate-100">
           <div className="wrap flex flex-wrap justify-between gap-8">
             <div>
-              <Brand />
-              <p className="mt-3 max-w-xs text-sm text-muted-foreground">
+              <Brand mode="dark" />
+              <p className="mt-3 max-w-xs text-sm text-slate-300">
                 An academic healthcare software prototype for synthetic data.
               </p>
             </div>

@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { requirePlatform } from "@/lib/supabase/require-platform";
@@ -21,6 +22,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="wrap grid min-h-[62vh] gap-8 py-8 sm:grid-cols-[11rem_minmax(0,1fr)] sm:py-12">
       <aside className="border-b border-border pb-4 sm:border-r sm:border-b-0 sm:pr-3">
+        <Brand size="small" />
         <p className="font-semibold">Platform</p>
         <nav
           aria-label="Platform navigation"

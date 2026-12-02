@@ -33,3 +33,7 @@ The recovery baseline matched the handover. Lint, strict types, 3 unit tests, th
 ## Next implementation
 
 The receptionist milestone starts with patient registration and appointment scheduling. Keep patient resources tenant- and branch-scoped and verify the browser workflow from clinic invitation acceptance.
+
+## Clinical workflows continuation
+
+- **Implemented** — Original MedScribeAI branding, horizontal and compact variants, favicon, social artwork and manifest icons. Public and administrative layout anchors use the shared brand.

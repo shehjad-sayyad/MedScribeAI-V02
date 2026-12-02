@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
@@ -169,6 +170,7 @@ export default async function Page({
   return (
     <div className="wrap grid gap-8 py-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
       <aside className="space-y-4">
+        <Brand size="small" />
         <Link href="/workspace" className="text-sm text-primary underline">
           Account workspace
         </Link>

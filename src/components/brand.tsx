@@ -1,30 +1,41 @@
+import Image from "next/image";
 import Link from "next/link";
 
-export function Brand() {
+export function Brand({
+  compact = false,
+  mode = "light",
+  size = "regular",
+}: {
+  compact?: boolean;
+  mode?: "light" | "dark";
+  size?: "small" | "regular";
+} = {}) {
+  const pixels = size === "small" ? 28 : 36;
   return (
     <Link
       href="/"
-      className="inline-flex items-center gap-2.5 text-xl font-bold tracking-tight"
+      aria-label="MedScribeAI"
+      className={`inline-flex items-center gap-2.5 font-bold tracking-tight ${size === "small" ? "text-base" : "text-xl"} ${mode === "dark" ? "text-white" : "text-foreground"}`}
     >
-      <svg
-        width="34"
-        height="34"
-        viewBox="0 0 34 34"
-        fill="none"
-        aria-hidden="true"
-      >
-        <rect width="34" height="34" rx="9" fill="#2563EB" />
-        <path
-          d="M6 17h6l3-7 4 14 3-7h6"
-          stroke="white"
-          strokeWidth="2.1"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span>
-        MedScribe<span className="text-primary">AI</span>
-      </span>
+      <Image
+        src={
+          mode === "dark"
+            ? "/branding/medscribeai-compact.svg"
+            : "/branding/medscribeai-symbol.svg"
+        }
+        width={pixels}
+        height={pixels}
+        alt=""
+        unoptimized
+      />
+      {!compact && (
+        <span>
+          MedScribe
+          <span className={mode === "dark" ? "text-cyan-300" : "text-primary"}>
+            AI
+          </span>
+        </span>
+      )}
     </Link>
   );
 }
