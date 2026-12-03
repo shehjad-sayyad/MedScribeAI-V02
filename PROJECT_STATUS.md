@@ -32,7 +32,7 @@ The recovery baseline matched the handover. Lint, strict types, 3 unit tests, th
 
 ## Next implementation
 
-Remaining release work includes production privacy and clinical validation, identity re-binding, multi-item prescriptions, managed templates, and field performance measurement.
+Remaining release work includes production privacy and clinical validation, global sign-in suspension, payment processing, a production identity recovery process, and field performance measurement.
 
 ## Clinical workflows continuation
 
@@ -44,3 +44,8 @@ Remaining release work includes production privacy and clinical validation, iden
 ## Product hardening
 
 - **Verified checkpoint** — Local five-account seeding ran twice. The guarded command only targets the default local Docker context. The disabled AI contract passed its unit tests. Baseline visual identity retained with a lightweight navy, blue and cyan page treatment.
+
+- **Verified hardening** — Five manual medication entries per version, managed clinical guidance, two-account identity transfers, MFA-gated operator administration and audit, manual billing ledger and clinic activity summaries.
+- **Final checks** — Lint, TypeScript, production build, 6 unit tests, 120 pgTAP assertions, and all 8 Chromium tests passed. The screenshot run also checked additional admin and patient route headings and captured 18 images across six pages and three widths.
+- **Performance** — Before/after dashboard navigation samples are in the performance report. Laboratory timings varied. Audit reads are skipped on clinic pages that do not use them.
+- **Limits** — Prototype-only. Identity transfer requires both verified accounts, clinical templates carry guidance, and the ledger records manual settlement. The AI health route remains disabled.

@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(26);
+select plan(42);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
@@ -44,6 +44,9 @@ select is((select complaint from care_intake),'Synthetic complaint','assigned do
 select lives_ok($$select care_change_visit(current_setting('care_test.visit')::uuid,'in_consultation')$$,'assigned doctor starts encounter');
 select lives_ok($$select care_save_record(current_setting('care_test.visit')::uuid,0,'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript','','','','','')$$,'doctor saves a manual SOAP draft');
 select set_config('care_test.record',(select id::text from care_records),true) as record \gset
+select lives_ok($$select care_save_record_items(current_setting('care_test.visit')::uuid,1,'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript',
+  '[{"medication":"Synthetic A","dosage":"fixture","frequency":"fixture","duration":"fixture","instructions":""},{"medication":"Synthetic B","dosage":"fixture","frequency":"fixture","duration":"fixture","instructions":""}]'::jsonb)$$,'doctor saves multiple entries on a draft');
+select is((select jsonb_array_length(medications) from care_records),2,'both medication rows are persisted');
 select lives_ok($$select care_advance_record(current_setting('care_test.record')::uuid,'in_review')$$,'doctor submits the note for review');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
 select throws_ok($$select care_advance_record(current_setting('care_test.record')::uuid,'approved')$$,'42501',null,'reception cannot approve clinical records');
@@ -63,5 +66,33 @@ select ok(not care_document_access(current_setting('care_test.visit')||'/audio/r
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
 select ok(not care_document_access(current_setting('care_test.visit')||'/audio/recording/c5000000-0000-4000-8000-000000000001.webm','insert'),'audio upload requires consent');
 select lives_ok($$select care_confirm_audio_consent(current_setting('care_test.visit')::uuid)$$,'assigned doctor records audio consent');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
+select throws_ok($$select care_request_identity_transfer(current_setting('care_test.patient')::uuid,'care-outsider@example.test')$$,'42501',null,'reception cannot transfer patient identity');
+select throws_ok($$select save_clinical_template('c2000000-0000-4000-8000-000000000001',null,'Unauthorized template','Synthetic guidance',true)$$,'42501','Clinic administration access required','unprivileged template writes denied');
+select throws_ok($$select save_clinic_billing('c2000000-0000-4000-8000-000000000001',null,'Synthetic invoice',20,'INR','open')$$,'42501','Clinic administration access required','reception cannot create billing records');
+select is((select count(*) from platform_user_directory('',0)),0::bigint,'non-operator has no user directory');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
+select is((select jsonb_array_length(value->'medications') from care_released_record_items() value),2,'patient sees both entries in the release');
+select lives_ok($$select care_request_identity_transfer(current_setting('care_test.patient')::uuid,'care-outsider@example.test')$$,'patient requests transfer to new verified account');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000004';
+select lives_ok($$select care_finish_identity_transfer(current_setting('care_test.patient')::uuid,true)$$,'verified recipient accepts transfer');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
+select is((select count(*) from care_released_record_items()),0::bigint,'old owner loses release access immediately');
+reset role;
+insert into auth.users(id,email,email_confirmed_at) values('c1000000-0000-4000-8000-000000000005','care-admin@example.test',now());
+insert into organization_roles(id,organization_id,name) values('c4000000-0000-4000-8000-000000000005','c2000000-0000-4000-8000-000000000001','CLINIC_ADMIN');
+insert into organization_role_permissions(organization_id,role_id,permission_code)
+values('c2000000-0000-4000-8000-000000000001','c4000000-0000-4000-8000-000000000005','organization.settings.manage');
+insert into organization_memberships(organization_id,user_id,role_id)
+values('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000005','c4000000-0000-4000-8000-000000000005');
+set local role authenticated;
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000005';
+select lives_ok($$select save_clinical_template('c2000000-0000-4000-8000-000000000001',null,'Synthetic follow-up','Record synthetic history.',true)$$,'clinic admin creates template');
+select lives_ok($$select save_clinic_billing('c2000000-0000-4000-8000-000000000001',null,'Synthetic ledger reference',1200,'INR','open')$$,'clinic admin creates manual ledger entry');
+select lives_ok($$select save_clinic_billing('c2000000-0000-4000-8000-000000000001',(select id from clinic_billing_records where reference='Synthetic ledger reference'),'Synthetic ledger reference',1200,'INR','settled')$$,'clinic admin settles the entry');
+select throws_ok($$select save_clinic_billing('c2000000-0000-4000-8000-000000000001',(select id from clinic_billing_records where reference='Synthetic ledger reference'),'Synthetic ledger reference',1000,'INR','open')$$,'42501',null,'settled billing is immutable');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
+select is((select count(*) from clinical_templates where name='Synthetic follow-up'),1::bigint,'same-tenant doctor can see active template');
+select is((select count(*) from clinic_billing_records),0::bigint,'doctor cannot read clinic ledger');
 select * from finish();
 rollback;

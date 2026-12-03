@@ -108,7 +108,7 @@ export async function saveCare(form: FormData) {
             consent: form.get("consent") === "on",
           });
         case "record":
-          return client.rpc("care_save_record", {
+          return client.rpc("care_save_record_items", {
             visit: id("visit"),
             expected_version: z.coerce
               .number()
@@ -120,11 +120,13 @@ export async function saveCare(form: FormData) {
             assessment_text: text("assessment", 10000),
             plan_text: text("plan", 10000),
             transcript_text: text("transcript", 20000),
-            medication_text: text("medication", 200),
-            dosage_text: text("dosage", 120),
-            frequency_text: text("frequency", 120),
-            duration_text: text("duration", 120),
-            instructions_text: text("instructions", 1000),
+            items: Array.from({ length: 5 }, (_, index) => ({
+              medication: text(`medication-${index}`, 200),
+              dosage: text(`dosage-${index}`, 120),
+              frequency: text(`frequency-${index}`, 120),
+              duration: text(`duration-${index}`, 120),
+              instructions: text(`instructions-${index}`, 1000),
+            })).filter((item) => Object.values(item).some(Boolean)),
           });
         case "advance":
           return client.rpc("care_advance_record", {

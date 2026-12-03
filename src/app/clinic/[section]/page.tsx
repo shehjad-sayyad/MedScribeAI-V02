@@ -1,3 +1,4 @@
+import { ManagedRecords } from "../managed-records";
 import { Brand } from "@/components/brand";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -144,17 +145,25 @@ export default async function Page({
       .select("id,name,branch_id,active")
       .eq("organization_id", organization)
       .order("name"),
-    client
-      .from("clinic_admin_audit")
-      .select("id,event,created_at")
-      .eq("organization_id", organization)
-      .order("created_at", { ascending: false })
-      .limit(section === "audit" ? 50 : 5),
+    section === "dashboard" || section === "audit"
+      ? client
+          .from("clinic_admin_audit")
+          .select("id,event,created_at")
+          .eq("organization_id", organization)
+          .order("created_at", { ascending: false })
+          .limit(section === "audit" ? 50 : 5)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   if (profile.error || branches.error || departments.error || audit.error)
     throw new Error("Clinic data could not be loaded");
-  const metrics = ["reports", "dashboard"].includes(section)
+  const metrics = [
+    "reports",
+    "dashboard",
+    "patients",
+    "appointments",
+    "queue",
+  ].includes(section)
     ? await client
         .rpc("care_clinic_metrics", { target: organization })
         .maybeSingle()
@@ -436,6 +445,12 @@ export default async function Page({
             duplicate={query.duplicate}
           />
         )}
+        {["patients", "appointments", "queue"].includes(section) && (
+          <p className="text-sm text-muted-foreground">
+            Clinic activity summary. Patient registration, booking and queue
+            changes are available to authorized staff in the Reception desk.
+          </p>
+        )}
         {totals && (
           <section className="rounded-xl border border-border bg-white p-4">
             <h2 className="font-bold">Patient operations</h2>
@@ -498,25 +513,8 @@ export default async function Page({
             Open notification history
           </Link>
         )}
-        {![
-          "dashboard",
-          "organization",
-          "settings",
-          "branches",
-          "departments",
-          "audit",
-          "staff",
-          "doctors",
-          "schedules",
-          "invitations",
-          "roles",
-          "permissions",
-          "reports",
-          "notifications",
-        ].includes(section) && (
-          <p className="rounded-lg border border-border bg-white p-4 text-sm text-muted-foreground">
-            This module is pending.
-          </p>
+        {(section === "billing" || section === "templates") && (
+          <ManagedRecords organization={organization} section={section} />
         )}
       </section>
     </div>

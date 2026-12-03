@@ -54,6 +54,13 @@ export type RecordRow = {
   assessment: string;
   plan: string;
   transcript?: string;
+  medications?: {
+    medication: string;
+    dosage: string;
+    frequency: string;
+    duration: string;
+    instructions: string;
+  }[];
   medication: string;
   dosage: string;
   frequency: string;
@@ -425,15 +432,20 @@ export function RecordView({ record }: { record: RecordRow }) {
           <p className="whitespace-pre-wrap text-sm">{record[key]}</p>
         </div>
       ))}
-      {record.medication && (
-        <dl className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-sm">
-          {rx.map(([key, label]) => (
-            <div key={key}>
-              <dt className="font-semibold">{label}</dt>
-              <dd>{record[key]}</dd>
-            </div>
-          ))}
-        </dl>
+      {(record.medications ?? (record.medication ? [record] : [])).map(
+        (item, index) => (
+          <dl
+            key={index}
+            className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-sm"
+          >
+            {rx.map(([key, label]) => (
+              <div key={key}>
+                <dt className="font-semibold">{label}</dt>
+                <dd>{item[key]}</dd>
+              </div>
+            ))}
+          </dl>
+        ),
       )}
     </article>
   );
@@ -545,26 +557,36 @@ function DoctorRecord({
               value={record?.transcript}
               max={20000}
             />
-            <fieldset className="grid gap-3 sm:grid-cols-2">
-              <legend className="mb-2 text-sm font-semibold">
-                Optional manual prescription
-              </legend>
-              {rx.map(([key, label]) => (
-                <Field
-                  key={key}
-                  name={key}
-                  label={label}
-                  value={record?.[key]}
-                  max={
-                    key === "instructions"
-                      ? 1000
-                      : key === "medication"
-                        ? 200
-                        : 120
-                  }
-                />
-              ))}
-            </fieldset>
+            {Array.from({ length: 5 }, (_, index) => (
+              <details
+                key={index}
+                open={index === 0 || Boolean(record?.medications?.[index])}
+              >
+                <summary className="cursor-pointer text-sm font-semibold">
+                  Medication {index + 1}
+                </summary>
+                <fieldset className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {rx.map(([key, label]) => (
+                    <Field
+                      key={key}
+                      name={`${key}-${index}`}
+                      label={label}
+                      value={
+                        record?.medications?.[index]?.[key] ??
+                        (index === 0 ? record?.[key] : undefined)
+                      }
+                      max={
+                        key === "instructions"
+                          ? 1000
+                          : key === "medication"
+                            ? 200
+                            : 120
+                      }
+                    />
+                  ))}
+                </fieldset>
+              </details>
+            ))}
           </Form>
         </details>
       )}
@@ -751,7 +773,7 @@ export async function CareWorkspace({
         })
       : Promise.resolve(null),
     route === "patient"
-      ? client.rpc("care_released_records")
+      ? client.rpc("care_released_record_items")
       : Promise.resolve(null),
   ]);
   if (
@@ -844,6 +866,18 @@ export async function CareWorkspace({
     throw new Error("Visit documentation could not be loaded");
   const intake = intakeResponse?.data as Intake | null;
   const history = (recordResponse?.data ?? []) as RecordRow[];
+  const templateResult =
+    route === "doctor" && selected
+      ? await client
+          .from("clinical_templates")
+          .select("id,name,guidance")
+          .eq("organization_id", location.organization_id)
+          .eq("active", true)
+          .order("name")
+          .limit(25)
+      : null;
+  if (templateResult?.error)
+    throw new Error("Clinical templates could not be loaded");
   const demographics = demographicsResponse?.data as Patient | null;
   const attachments = (documentsResponse?.data ?? []) as Attachment[];
   const date = new Intl.DateTimeFormat("en", {
@@ -1166,6 +1200,21 @@ export async function CareWorkspace({
             ) : (
               <p className="text-sm">No intake has been confirmed.</p>
             )}
+            {templateResult?.data?.length ? (
+              <section className="space-y-2 border-t border-border pt-3">
+                <h3 className="text-sm font-semibold">Clinic templates</h3>
+                {templateResult.data.map((template) => (
+                  <details key={template.id}>
+                    <summary className="cursor-pointer text-sm">
+                      {template.name}
+                    </summary>
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm">
+                      {template.guidance}
+                    </p>
+                  </details>
+                ))}
+              </section>
+            ) : null}
             <div className="space-y-2 border-t border-border pt-3">
               <h3 className="text-sm font-semibold">
                 Prior encounters you can access

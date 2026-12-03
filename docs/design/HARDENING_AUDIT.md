@@ -1,0 +1,14 @@
+# Product hardening audit
+
+The starting point is the verified clinical-workflow commit `ad2d7521f7d0138d0b16c82ea523bc42ae5aa8e2`. Product changes retain the original fixed-size branding, local Inter typeface, and dark text on restrained blue and cyan background washes. Data-entry surfaces retain high-contrast backgrounds.
+
+| Area        | Review                                                                                                                                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public site | Playwright traverses all 22 public pages, exercises navigation and forms, and checks narrow layout.                                                                                                                                                           |
+| Platform    | MFA gates dashboards, organization status, plans, billing visibility, operator directory and audit. The directory can grant or remove platform access to verified users.                                                                                      |
+| Clinic      | Existing organization and staff workflows remain. Templates and manual billing are editable under clinic permissions. Patients, appointments and queue pages use operational summaries, while authorized staff handle mutations in the appropriate workspace. |
+| Reception   | Registration, booking, check-in, queue, and clinical document denial are covered by the original cross-role journey.                                                                                                                                          |
+| Doctor      | SOAP permissions, multiple manual medication entries, assigned encounter review and explicit release are covered by PostgreSQL behavior tests.                                                                                                                |
+| Patient     | Releases follow linked identity. A transfer requires both accounts and expires after 30 minutes. The old account loses released-record access once the intended account accepts.                                                                              |
+
+Known limits include no payment processing, global sign-in suspension, production identity recovery process, or production clinical validation. Clinic guidance templates are displayed next to the clinical context and do not auto-populate notes. The local seed is for a disposable installation and the platform account still requires MFA. AI remains disabled.

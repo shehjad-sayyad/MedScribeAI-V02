@@ -22,7 +22,7 @@ export default async function PrintPage({
   const { data, error } = await client
     .from("care_records")
     .select(
-      "id,visit_id,status,version,subjective,objective,assessment,plan,medication,dosage,frequency,duration,instructions",
+      "id,visit_id,status,version,subjective,objective,assessment,plan,medications,medication,dosage,frequency,duration,instructions",
     )
     .eq("id", parsed.data)
     .maybeSingle();

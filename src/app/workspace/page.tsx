@@ -92,6 +92,12 @@ export default async function Page({
           </Link>
         )}
       </nav>
+      <Link
+        href="/patient/identity"
+        className="mt-3 inline-block text-sm text-primary underline"
+      >
+        Patient account links
+      </Link>
       {query.invite && (
         <p role="status" className="mt-4 text-sm">
           {query.invite === "accepted"

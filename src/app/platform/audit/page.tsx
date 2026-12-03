@@ -4,7 +4,7 @@ export const metadata = { title: "Platform audit log" };
 
 export default async function Page() {
   const client = await requirePlatform();
-  const [onboarding, status, plans] = await Promise.all([
+  const [onboarding, status, plans, access] = await Promise.all([
     client
       .from("platform_onboarding_audit")
       .select("id, request_id, actor_id, created_at, decision")
@@ -18,6 +18,11 @@ export default async function Page() {
     client
       .from("platform_plan_audit")
       .select("id, organization_id, plan_id, actor_id, created_at, event")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    client
+      .from("platform_access_audit")
+      .select("id,actor_id,subject_id,granted,created_at")
       .order("created_at", { ascending: false })
       .limit(50),
   ]);
@@ -40,6 +45,14 @@ export default async function Page() {
           : "Manual subscription assigned",
       reference: row.organization_id ?? row.plan_id,
     })),
+    ...(access.data ?? []).map((row) => ({
+      ...row,
+      id: `access-${row.id}`,
+      outcome: row.granted
+        ? "Platform access granted"
+        : "Platform access removed",
+      reference: row.subject_id,
+    })),
   ]
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
     .slice(0, 50);
@@ -48,10 +61,10 @@ export default async function Page() {
     <>
       <h1 className="text-3xl font-bold tracking-tight">Platform audit log</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Recent organization decisions, status changes, plan updates and manual
-        assignments.
+        Recent organization decisions, status changes, plan updates, manual
+        assignments and platform access changes.
       </p>
-      {onboarding.error || status.error || plans.error ? (
+      {onboarding.error || status.error || plans.error || access.error ? (
         <p role="alert" className="mt-5 text-red-700">
           Audit history could not be loaded.
         </p>

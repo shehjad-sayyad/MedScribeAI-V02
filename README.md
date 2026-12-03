@@ -28,3 +28,57 @@ See the [development plan](DEVELOPMENT_PLAN.md) and [implementation tracker](PRO
 See the [Clinic Admin guide](docs/user-guides/CLINIC_ADMIN.md) for the onboarding and staff workflows.
 
 The [synthetic care workflow](docs/user-guides/CLINICAL_WORKFLOW.md) connects reception, patient intake and clinician release. The [care verification guide](docs/testing/CARE_TESTS.md) covers the local cross-role browser run.
+
+## Local synthetic demo
+
+Start Docker, run `pnpm install --frozen-lockfile`, `pnpm exec supabase start`, then `pnpm exec supabase migration up --local`. Copy the local Supabase URL and publishable key from the CLI to `.env.local` using `.env.example`. Use `NEXT_PUBLIC_APP_URL=http://localhost:3000`. Set `CLINIC_LOCAL_MAILPIT=true` to exercise invitation emails in Mailpit on port 54324.
+
+Create the disposable accounts with `MEDSCRIBE_LOCAL_DEMO=true pnpm demo:seed`, then start Next.js with `pnpm dev`. The seed requires the default local Docker context and the named local Supabase project. It rejects production mode and hosted Supabase URLs.
+
+Sign in at `http://localhost:3000/login`. The local synthetic password for all five fixtures is `LocalDemo-MedScribe-2026!`.
+
+| Role                 | Local demo email                      | Dashboard             |
+| -------------------- | ------------------------------------- | --------------------- |
+| Platform Super Admin | demo-platform@medscribe.example.test  | `/platform/dashboard` |
+| Clinic Admin         | demo-clinic@medscribe.example.test    | `/clinic/dashboard`   |
+| Doctor               | demo-doctor@medscribe.example.test    | `/doctor`             |
+| Receptionist         | demo-reception@medscribe.example.test | `/reception`          |
+| Patient              | demo-patient@medscribe.example.test   | `/patient`            |
+
+For the platform fixture, sign in, open the Platform workspace, choose **Set up authenticator**, add the displayed key to a local authenticator and verify a current code. No MFA shortcut is installed. The fixtures contain synthetic data only.
+
+Capture the public and role dashboards at three widths with `MEDSCRIBE_LOCAL_DEMO=true node scripts/capture-demo.mjs` against a running local server. Use a fresh platform MFA fixture. The optional `DEMO_CLEANUP_PLATFORM_MFA=true` removes the screenshot run's authenticator from the disposable platform account.
+
+## Architecture and feature boundaries
+
+Next.js App Router, React, strict TypeScript, Tailwind, Supabase Auth, PostgreSQL RLS and private Supabase Storage make up the application. Vitest, pgTAP and Playwright cover unit, policy and browser behavior.
+
+| Workspace | Main permissions and operations                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------- |
+| Platform  | MFA-gated clinic onboarding, feature availability, subscriptions and aggregate activity           |
+| Clinic    | Tenant settings, branches, departments, staff invitations, delegated roles and clinic reporting   |
+| Reception | Scoped registration, available appointment slots, check-in and queue                              |
+| Doctor    | Assigned encounters, drafts, manual prescriptions, review, release and private recordings         |
+| Patient   | Linked identity, appointment booking, intake, private uploads, released records and notifications |
+
+The [care workflow](docs/user-guides/CLINICAL_WORKFLOW.md), [care API](docs/api/CARE_CONTRACTS.md), [AI contract](docs/api/AI_CONTRACT.md), [verification guide](docs/testing/CARE_TESTS.md), and [project tracker](PROJECT_STATUS.md) describe current behavior and remaining work. AI health reports disabled. Production configuration, clinical validation and real patient data are outside the academic demo.
+
+### Configuration
+
+| Setting                                | Local value or purpose                                                            |
+| -------------------------------------- | --------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`                  | `http://localhost:3000` for verification and recovery links                       |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Local API URL from `pnpm exec supabase status`, normally `http://127.0.0.1:54321` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key from local Supabase status                                        |
+| `CLINIC_LOCAL_MAILPIT`                 | Set to `true` to send staff invitation notifications to local Mailpit             |
+| `MEDSCRIBE_LOCAL_DEMO`                 | Explicit shell opt-in for disposable account seeding and screenshot capture       |
+
+Use Node 24 and pnpm 11.25.0. Apply migrations before starting the app. The Next.js app uses the publishable key and the signed-in user's session; database policies and narrowly scoped procedures enforce tenant, branch, patient and MFA authorization. The local seed script reads the local administrative credential in memory. Keep administrative keys out of `.env.local` for the Next.js app.
+
+Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm exec supabase test db`, and `pnpm build`. Run the full cross-role Chromium suite using the [care verification guide](docs/testing/CARE_TESTS.md). For local production mode, run `pnpm build && pnpm start --hostname 127.0.0.1 --port 3000`.
+
+### Hardening coverage
+
+The platform operator directory supports search and audited grants/removals. Clinic administrators manage manual billing records and clinician guidance templates. Doctors can record up to five medications in a version. The patient account link workflow requires the current owner to request a transfer and the intended verified account to accept before expiry. Clinic patient operations summaries contain no clinical records.
+
+[Responsive dashboard screenshots](docs/screenshots/README.md) · [Hardening audit](docs/design/HARDENING_AUDIT.md)
