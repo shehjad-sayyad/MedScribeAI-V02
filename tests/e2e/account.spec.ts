@@ -491,17 +491,21 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       ).toBeVisible();
       await doctor.getByLabel("Exact claim text").fill("Synthetic Subjective");
       await doctor.getByRole("button", { name: "Register claim" }).click();
-      await doctor
-        .getByText("subjective · unreviewed · Synthetic Subjective")
-        .click();
-      await doctor.getByLabel("Source type").selectOption("intake");
-      await doctor
-        .getByLabel("Intake field key or private document path")
-        .fill("complaint");
-      await doctor.getByRole("button", { name: "Save claim decision" }).click();
-      await expect(
-        doctor.getByText("subjective · supported · Synthetic Subjective"),
-      ).toBeVisible();
+      const claimSection = doctor.locator("#clinical-claims");
+      const claimHeading = claimSection.locator("details summary");
+      await expect(claimHeading).toContainText("Synthetic Subjective");
+      await claimHeading.click({ timeout: 5000 });
+      const claimForm = claimSection.locator("details form");
+      await claimForm
+        .locator('select[name="kind"]')
+        .selectOption("intake", { timeout: 5000 });
+      await claimForm
+        .locator('input[name="locator"]')
+        .fill("complaint", { timeout: 5000 });
+      await claimForm
+        .getByRole("button", { name: "Save claim decision" })
+        .click({ timeout: 5000 });
+      await expect(claimHeading).toContainText("supported");
       await captureP0(
         doctor,
         doctor.locator("#clinical-claims"),

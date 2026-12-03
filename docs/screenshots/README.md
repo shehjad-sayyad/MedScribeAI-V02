@@ -23,3 +23,4 @@ Captured from the synthetic local demo. Desktop is 1440 × 960, tablet is 768 ×
 | Clinical intelligence  | [Desktop](clinical-intelligence-desktop.png) | [Tablet](clinical-intelligence-tablet.png) | [Mobile](clinical-intelligence-mobile.png) |
 | Product walkthrough    | [Desktop](product-tour-desktop.png)          | [Tablet](product-tour-tablet.png)          | [Mobile](product-tour-mobile.png)          |
 | Adaptive interview     | [Desktop](adaptive-interview-desktop.png)    | [Tablet](adaptive-interview-tablet.png)    | [Mobile](adaptive-interview-mobile.png)    |
+| Clinical claims        | [Desktop](clinical-claims-desktop.png)       | [Tablet](clinical-claims-tablet.png)       | [Mobile](clinical-claims-mobile.png)       |

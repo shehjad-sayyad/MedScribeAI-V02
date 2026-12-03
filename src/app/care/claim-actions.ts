@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -69,6 +70,7 @@ export async function saveClaim(form: FormData) {
     if (!(error instanceof z.ZodError)) throw error;
     status = "claim";
   }
+  revalidatePath("/doctor");
   redirect(
     `/doctor?branch=${branch}&visit=${visit}&result=${status}#clinical-claims`,
   );
