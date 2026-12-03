@@ -26,3 +26,17 @@ Loopback production builds from the original clinical commit and hardened worksp
 | Reception |            1128 → 1037 |             403 → 529 |             499 → 554 |
 | Doctor    |              904 → 607 |             606 → 415 |             426 → 380 |
 | Patient   |              688 → 448 |             841 → 278 |             550 → 325 |
+
+## Final application branch
+
+Compared the exact b8480c12 baseline with the release production build using the same local Supabase fixtures and headless Chromium on loopback. Each cell shows the median wall time in milliseconds for three navigations through the expected heading. The script ran sequentially at desktop, tablet and mobile widths. This measures local navigation, including server and database work. Cache state and machine load vary, so individual changes should not be treated as field performance gains. Field INP remains unmeasured.
+
+| Route | Desktop before → after | Tablet before → after | Mobile before → after |
+| --- | ---: | ---: | ---: |
+| Public | 493 → 182 | 160 → 169 | 117 → 145 |
+| Login | 178 → 159 | 161 → 142 | 126 → 149 |
+| Platform | 232 → 238 | 303 → 325 | 267 → 413 |
+| Clinic | 534 → 536 | 463 → 509 | 491 → 631 |
+| Reception | 232 → 366 | 317 → 298 | 348 → 245 |
+| Doctor | 394 → 295 | 276 → 278 | 248 → 249 |
+| Patient | 231 → 277 | 240 → 231 | 222 → 214 |

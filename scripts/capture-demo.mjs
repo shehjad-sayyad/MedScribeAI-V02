@@ -38,18 +38,24 @@ async function capture(page, name, path, heading) {
   metrics[name] = {};
   for (const [size, [width, height]] of Object.entries(viewports)) {
     await page.setViewportSize({ width, height });
-    const began = performance.now();
-    const response = await page.goto(new URL(path, url).href);
-    if (!response?.ok())
-      throw new Error(`${name} returned ${response?.status()}`);
-    await page.getByRole("heading", { name: heading, level: 1 }).waitFor();
-    if (
-      await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    const samples = [];
+    const repeats = process.env.DEMO_TIMING_RUNS === "3" ? 3 : 1;
+    for (let attempt = 0; attempt < repeats; attempt++) {
+      const began = performance.now();
+      const response = await page.goto(new URL(path, url).href);
+      if (!response?.ok())
+        throw new Error(`${name} returned ${response?.status()}`);
+      await page.getByRole("heading", { name: heading, level: 1 }).waitFor();
+      if (
+        await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth + 1,
+        )
       )
-    )
-      throw new Error(`${name} overflows on ${size}`);
-    metrics[name][size] = Math.round(performance.now() - began);
+        throw new Error(`${name} overflows on ${size}`);
+      samples.push(Math.round(performance.now() - began));
+    }
+    samples.sort((a, b) => a - b);
+    metrics[name][size] = samples[Math.floor(samples.length / 2)];
     if (process.env.DEMO_SCREENSHOTS !== "false") {
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({
@@ -95,6 +101,47 @@ try {
           .waitFor();
       }
       await capture(page, name, path, heading);
+      if (name === "public" && process.env.DEMO_TIMING_RUNS === "3")
+        await capture(page, "login", "/login", "Sign in");
+      if (process.env.DEMO_RELEASE_VIEWS === "true") {
+        const branch = "de000000-0000-4000-8000-000000000002";
+        const encounter = "de000000-0000-4000-8000-000000000010";
+        const visit = `?branch=${branch}&visit=${encounter}`;
+        const views = {
+          public: [
+            ["login", "/login", "Sign in"],
+            ["registration", "/register", "Create a patient account"],
+          ],
+          platform: [
+            [
+              "platform-inquiries",
+              "/platform/inquiries",
+              "Contact and demo requests",
+            ],
+          ],
+          clinic: [
+            ["clinic-billing", "/clinic/billing", "Billing"],
+            ["clinic-reporting", "/clinic/reports", "Reports"],
+            ["clinic-closures", "/clinic/closures", "Closures"],
+          ],
+          doctor: [
+            ["clinical-editor", `/doctor${visit}`, "Clinical workstation"],
+          ],
+          patient: [
+            ["patient-intake", `/patient${visit}`, "Patient portal"],
+            ["notifications", "/workspace/notifications", "Notifications"],
+          ],
+          reception: [
+            [
+              "reception-scheduling",
+              `/reception?branch=${branch}`,
+              "Reception desk",
+            ],
+          ],
+        };
+        for (const [filename, route, title] of views[name] ?? [])
+          await capture(page, filename, route, title);
+      }
       if (process.env.DEMO_SCREENSHOTS !== "false") {
         const adminRoutes =
           name === "platform"
@@ -153,7 +200,7 @@ try {
       process.env.DEMO_TIMINGS_PATH,
       JSON.stringify(metrics, null, 2),
     );
-  console.log("Verified six pages at desktop, tablet and mobile widths.");
+  console.log("Verified requested pages at desktop, tablet and mobile widths.");
 } finally {
   await browser.close();
 }

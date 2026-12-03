@@ -12,3 +12,5 @@
 
 - Add the original MedScribeAI identity, production performance measurements and consolidated clinic authorization reads.
 - Connect synthetic receptionist scheduling, patient intake, doctor SOAP review, private documents, release, notifications and role-scoped activity metrics.
+
+- Add clinical revision checks, patient-only printing, audited session controls, branch closures, inquiry triage, aggregate report downloads, and appointment notification preferences.

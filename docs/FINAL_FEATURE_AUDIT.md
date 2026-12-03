@@ -17,3 +17,9 @@ Baseline b8480c12bb6668d0f5328bab4cf5bb1181390615. Status is scoped to the synth
 | Production recovery, validated interoperability and payments | DEFERRED_EXTERNAL_SERVICE | Depend on verified identity operations, clinical review or external infrastructure.                                                                                 |
 
 Existing migrations keep platform and clinical access separate. Clinic permissions derive from active tenant membership. Reception access is branch-scoped, files are private, and patients can read only released content. Public inquiry mutation is validated and rate-limited. Preserve those boundaries as the missing features are implemented.
+
+## Release checkpoint
+
+The cross-role Chromium journey passed through platform approval, clinic setup and staff invitations, reception and doctor workflows, clinical consultation with two medications, and patient-only record release and printing. The same run checked denial of clinic billing and reporting for reception, and denial of a suspended account's old session after reactivation. The database suite separately checks revision conflicts, branch closures, RLS, and report authorization.
+
+The latest workspace coverage and remaining items are tracked in [PROJECT_STATUS.md](../PROJECT_STATUS.md).

@@ -14,6 +14,7 @@ Linux/macOS:
 
 ```sh
 cp -n .env.example .env.local
+# Fill the local values in .env.local before continuing.
 MEDSCRIBE_LOCAL_DEMO=true pnpm demo:seed
 pnpm dev
 ```
@@ -22,6 +23,7 @@ Windows PowerShell:
 
 ```powershell
 if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
+# Fill the local values in .env.local before continuing.
 $env:MEDSCRIBE_LOCAL_DEMO = "true"
 pnpm demo:seed
 Remove-Item Env:MEDSCRIBE_LOCAL_DEMO
