@@ -26,3 +26,5 @@ For the browser suite, install Chromium with `pnpm exec playwright install chrom
 See the [development plan](DEVELOPMENT_PLAN.md) and [implementation tracker](PROJECT_STATUS.md) for scope and verification.
 
 See the [Clinic Admin guide](docs/user-guides/CLINIC_ADMIN.md) for the onboarding and staff workflows.
+
+The [synthetic care workflow](docs/user-guides/CLINICAL_WORKFLOW.md) connects reception, patient intake and clinician release. The [care verification guide](docs/testing/CARE_TESTS.md) covers the local cross-role browser run.

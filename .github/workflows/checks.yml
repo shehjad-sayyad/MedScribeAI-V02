@@ -34,7 +34,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Start local database and Auth
         run: |
-          pnpm exec supabase start -x studio,storage-api,imgproxy,realtime,edge-runtime,analytics,vector,logflare,supavisor,postgres-meta > "${RUNNER_TEMP}/supabase-start.log" 2>&1
+          pnpm exec supabase start -x studio,imgproxy,realtime,edge-runtime,analytics,vector,logflare,supavisor,postgres-meta > "${RUNNER_TEMP}/supabase-start.log" 2>&1
           pnpm exec supabase status -o json | node --input-type=module -e '
             import { readFileSync, writeFileSync } from "node:fs";
             const info = JSON.parse(readFileSync(0, "utf8"));
@@ -56,6 +56,8 @@ jobs:
       - run: pnpm test:e2e --workers=1
         env:
           E2E_PORT: "3000"
+          E2E_CARE_STORAGE: "true"
+          CLINIC_LOCAL_MAILPIT: "true"
           E2E_MAILPIT_URL: http://127.0.0.1:54324
           E2E_PLATFORM_DB_CONTAINER: supabase_db_medscribeai-v02
       - name: Stop local services

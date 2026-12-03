@@ -154,6 +154,25 @@ export default async function Page({
 
   if (profile.error || branches.error || departments.error || audit.error)
     throw new Error("Clinic data could not be loaded");
+  const metrics = ["reports", "dashboard"].includes(section)
+    ? await client
+        .rpc("care_clinic_metrics", { target: organization })
+        .maybeSingle()
+    : null;
+  if (metrics?.error) throw new Error("Clinic metrics could not be loaded");
+  const totals = metrics?.data as {
+    patients: number;
+    bookings: number;
+    waiting: number;
+    consultations: number;
+    completed: number;
+    cancelled: number;
+  } | null;
+  const trends =
+    section === "reports"
+      ? await client.rpc("care_clinic_trends", { target: organization })
+      : null;
+  if (trends?.error) throw new Error("Clinic trends could not be loaded");
   const href = (path: Section, target = organization) =>
     `/clinic/${path}?organization=${target}`;
 
@@ -417,6 +436,68 @@ export default async function Page({
             duplicate={query.duplicate}
           />
         )}
+        {totals && (
+          <section className="rounded-xl border border-border bg-white p-4">
+            <h2 className="font-bold">Patient operations</h2>
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+              {[
+                ["Registered patients", totals.patients],
+                ["Bookings (30 days)", totals.bookings],
+                ["Waiting or called", totals.waiting],
+                ["In consultation", totals.consultations],
+                ["Completed (30 days)", totals.completed],
+                ["Cancelled (30 days)", totals.cancelled],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="font-bold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+        {trends?.data?.length ? (
+          <section className="overflow-x-auto rounded-xl border border-border bg-white p-4">
+            <h2 className="font-bold">Last seven clinic days</h2>
+            <table className="mt-3 w-full text-left text-sm">
+              <thead>
+                <tr>
+                  <th scope="col">Day</th>
+                  <th scope="col">Appointments</th>
+                  <th scope="col">Completed</th>
+                  <th scope="col">Registrations</th>
+                </tr>
+              </thead>
+              <tbody>
+                {trends.data.map(
+                  (day: {
+                    local_day: string;
+                    appointments: number;
+                    completed: number;
+                    registrations: number;
+                  }) => (
+                    <tr key={day.local_day} className="border-t border-border">
+                      <th scope="row" className="py-2 font-medium">
+                        {day.local_day}
+                      </th>
+                      <td>{day.appointments}</td>
+                      <td>{day.completed}</td>
+                      <td>{day.registrations}</td>
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+          </section>
+        ) : null}
+        {section === "notifications" && (
+          <Link
+            className="text-primary underline"
+            href="/workspace/notifications"
+          >
+            Open notification history
+          </Link>
+        )}
         {![
           "dashboard",
           "organization",
@@ -430,6 +511,8 @@ export default async function Page({
           "invitations",
           "roles",
           "permissions",
+          "reports",
+          "notifications",
         ].includes(section) && (
           <p className="rounded-lg border border-border bg-white p-4 text-sm text-muted-foreground">
             This module is pending.

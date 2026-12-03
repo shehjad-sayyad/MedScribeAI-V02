@@ -16,3 +16,5 @@ After each major development phase:
 4. If the push is unavailable, tell the user promptly and provide a verified, recoverable source archive when possible. Exclude secrets and generated files from the archive.
 
 Preserve the source outside the temporary workspace before reporting a phase as delivered. Never force-push, rewrite repository history, or expose credentials.
+
+Test clinical changes against separate synthetic receptionist, doctor and patient accounts. Clinical record release and private file access must be verified at the database boundary.

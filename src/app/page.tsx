@@ -170,9 +170,9 @@ export default function Home() {
               A role for everyone on the care team
             </h2>
             <p className="mt-3 leading-7 text-muted-foreground">
-              The planned workspaces give platform operators, clinic
-              administrators, clinicians, receptionists and patients separate
-              access tailored to their responsibilities.
+              Platform operators approve clinics, administrators configure
+              teams, receptionists coordinate visits, clinicians document care,
+              and patients manage intake and view released records.
             </p>
             <Link
               className="mt-4 inline-block font-semibold text-primary underline"

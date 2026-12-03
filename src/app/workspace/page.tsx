@@ -66,6 +66,12 @@ export default async function Page({
         aria-label="Patient care workspaces"
         className="mt-5 flex flex-wrap gap-4 text-sm"
       >
+        <Link
+          href="/workspace/notifications"
+          className="text-primary underline"
+        >
+          Notifications
+        </Link>
         <Link className="text-primary underline" href="/patient">
           Patient portal
         </Link>

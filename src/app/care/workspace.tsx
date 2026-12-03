@@ -1,3 +1,5 @@
+import { QueueRefresh } from "./queue-refresh";
+import { DocumentControls, RemoveRecording } from "./document-controls";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
@@ -42,7 +44,7 @@ type Slot = {
   ends_at: string;
 };
 type Doctor = { id: string; name: string };
-type RecordRow = {
+export type RecordRow = {
   id: string;
   visit_id: string;
   version: number;
@@ -74,6 +76,8 @@ export type CareQuery = {
   result?: string;
   q?: string;
   page?: string;
+  visitPage?: string;
+  clinician?: string;
 };
 
 const roleByRoute = { reception: "RECEPTIONIST", doctor: "DOCTOR" };
@@ -411,7 +415,7 @@ const rx = [
   ["instructions", "Instructions"],
 ] as const;
 
-function RecordView({ record }: { record: RecordRow }) {
+export function RecordView({ record }: { record: RecordRow }) {
   return (
     <article className="space-y-3 break-words print:break-inside-avoid">
       <h3 className="font-semibold">Record version {record.version}</h3>
@@ -463,6 +467,12 @@ function DoctorRecord({
             {words(record.status ?? "")}
           </p>
           <RecordView record={record} />
+          <Link
+            href={`/doctor/print/${record.id}`}
+            className="mt-3 inline-block text-sm text-primary underline"
+          >
+            Open printable record
+          </Link>
         </div>
       )}
       {next && record && (
@@ -491,6 +501,32 @@ function DoctorRecord({
             visit={visit.id}
             label="Save draft"
           >
+            <details className="rounded border border-border p-2 text-sm">
+              <summary className="cursor-pointer font-medium">
+                SOAP template guidance
+              </summary>
+              <dl className="mt-2 space-y-2">
+                <div>
+                  <dt className="font-semibold">Subjective</dt>
+                  <dd>Document the patient’s account and relevant history.</dd>
+                </div>
+                <div>
+                  <dt className="font-semibold">Objective</dt>
+                  <dd>
+                    Enter observations or measurements collected during the
+                    visit.
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-semibold">Assessment</dt>
+                  <dd>Record your own clinical assessment.</dd>
+                </div>
+                <div>
+                  <dt className="font-semibold">Plan</dt>
+                  <dd>Record your agreed next steps and follow-up.</dd>
+                </div>
+              </dl>
+            </details>
             <input type="hidden" name="version" value={record?.version ?? 0} />
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {soap.map(([key, label]) => (
@@ -544,6 +580,56 @@ function DoctorRecord({
           </div>
         </details>
       )}
+    </section>
+  );
+}
+
+type Attachment = { path: string; category: string; created_at: string };
+
+function Documents({
+  attachments,
+  visit,
+  doctor,
+}: {
+  attachments: Attachment[];
+  visit: Visit;
+  doctor: boolean;
+}) {
+  const open = ["booked", "waiting", "called"].includes(visit.status);
+  return (
+    <section className={panel}>
+      <h2 className="text-lg font-semibold">
+        {doctor ? "Private documents and audio" : "My private documents"}
+      </h2>
+      {attachments.length ? (
+        <ul className="space-y-2">
+          {attachments.map((file) => (
+            <li
+              key={file.path}
+              className="flex flex-wrap items-center justify-between gap-2"
+            >
+              <a
+                className="text-primary underline"
+                href={`/api/care/documents?path=${encodeURIComponent(file.path)}`}
+              >
+                Download {file.category} · {file.created_at.slice(0, 10)}
+              </a>
+              {doctor && file.category === "recording" && (
+                <RemoveRecording path={file.path} />
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          No attachments for this appointment.
+        </p>
+      )}
+      {doctor
+        ? visit.status === "in_consultation" && (
+            <DocumentControls visit={visit.id} recording />
+          )
+        : open && <DocumentControls visit={visit.id} />}
     </section>
   );
 }
@@ -613,6 +699,29 @@ export async function CareWorkspace({
       "name",
       `%${search.replace(/[\\%_]/g, "\\$&")}%`,
     );
+  const appointmentPage = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(10000)
+    .catch(1)
+    .parse(query.visitPage ?? 1);
+  const appointmentOffset = (appointmentPage - 1) * 20;
+  const clinician =
+    route === "reception" && z.uuid().safeParse(query.clinician).success
+      ? query.clinician
+      : undefined;
+  const visitFields =
+    "id,patient_id,patient_name,patient_number,status,queue_token,checked_in_at,starts_at,doctor_id";
+  let appointmentQuery = client
+    .from("care_visit_list")
+    .select(visitFields, { count: "exact" })
+    .eq("organization_id", location.organization_id)
+    .eq("branch_id", location.branch_id)
+    .order("starts_at", { ascending: false })
+    .order("id")
+    .range(appointmentOffset, appointmentOffset + 19);
+  if (clinician) appointmentQuery = appointmentQuery.eq("doctor_id", clinician);
   const [
     patientsResponse,
     visitsResponse,
@@ -628,15 +737,7 @@ export async function CareWorkspace({
             .select("id,patient_number,name,email,phone,emergency_contact")
             .eq("id", location.patient_id!)
         : Promise.resolve(null),
-    client
-      .from("care_visit_list")
-      .select(
-        "id,patient_id,patient_name,patient_number,status,queue_token,checked_in_at,starts_at,doctor_id",
-      )
-      .eq("organization_id", location.organization_id)
-      .eq("branch_id", location.branch_id)
-      .order("starts_at", { ascending: false })
-      .limit(50),
+    appointmentQuery,
     route !== "doctor"
       ? client.rpc("care_open_slots", {
           target: location.organization_id,
@@ -683,7 +784,14 @@ export async function CareWorkspace({
   if (detail?.error) throw new Error("Appointment could not be loaded");
   const selected = detail?.data as Visit | undefined;
   if (query.visit && route !== "reception" && !selected) notFound();
-  const [intakeResponse, recordResponse, demographicsResponse] = selected
+  const [
+    intakeResponse,
+    recordResponse,
+    demographicsResponse,
+    documentsResponse,
+    previousResponse,
+    timelineResponse,
+  ] = selected
     ? await Promise.all([
         client
           .from("care_intake")
@@ -707,17 +815,37 @@ export async function CareWorkspace({
               .eq("id", selected.patient_id)
               .maybeSingle()
           : Promise.resolve(null),
+        client.rpc("care_document_list", { visit: selected.id }),
+        route === "doctor"
+          ? client
+              .from("care_visit_list")
+              .select("id,starts_at,status")
+              .eq("organization_id", location.organization_id)
+              .eq("patient_id", selected.patient_id)
+              .lt("starts_at", selected.starts_at)
+              .order("starts_at", { ascending: false })
+              .limit(5)
+          : Promise.resolve(null),
+        route === "doctor"
+          ? client.rpc("care_visit_timeline", { visit: selected.id })
+          : Promise.resolve(null),
       ])
-    : [null, null, null];
+    : [null, null, null, null, null, null];
   if (
-    [intakeResponse, recordResponse, demographicsResponse].some(
-      (result) => result?.error,
-    )
+    [
+      intakeResponse,
+      recordResponse,
+      demographicsResponse,
+      documentsResponse,
+      previousResponse,
+      timelineResponse,
+    ].some((result) => result?.error)
   )
     throw new Error("Visit documentation could not be loaded");
   const intake = intakeResponse?.data as Intake | null;
   const history = (recordResponse?.data ?? []) as RecordRow[];
   const demographics = demographicsResponse?.data as Patient | null;
+  const attachments = (documentsResponse?.data ?? []) as Attachment[];
   const date = new Intl.DateTimeFormat("en", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -727,17 +855,45 @@ export async function CareWorkspace({
     id: slot.id,
     name: `${date.format(new Date(slot.starts_at))} · ${doctors.find((doctor) => doctor.id === slot.doctor_id)?.name ?? "Doctor"}`,
   }));
-  const queue = visits
-    .filter((visit) =>
-      ["waiting", "called", "in_consultation"].includes(visit.status),
-    )
-    .sort((a, b) =>
-      (a.checked_in_at ?? a.starts_at).localeCompare(
-        b.checked_in_at ?? b.starts_at,
-      ),
-    );
+  const [queueData, activity] =
+    route !== "patient"
+      ? await Promise.all([
+          client
+            .from("care_visit_list")
+            .select(
+              "id,patient_id,patient_name,patient_number,status,queue_token,checked_in_at,starts_at,doctor_id",
+            )
+            .eq("organization_id", location.organization_id)
+            .eq("branch_id", location.branch_id)
+            .in("status", ["waiting", "called", "in_consultation"])
+            .order("checked_in_at")
+            .order("id")
+            .limit(100),
+          client
+            .rpc("care_branch_activity", {
+              target: location.organization_id,
+              branch: location.branch_id,
+            })
+            .maybeSingle(),
+        ])
+      : [null, null];
+  if (queueData?.error || activity?.error)
+    throw new Error("Queue activity could not be loaded");
+  const queue = ((queueData?.data ?? []) as Visit[]).filter(
+    (visit) => !clinician || visit.doctor_id === clinician,
+  );
+  const metrics = activity?.data as {
+    appointments: number;
+    waiting: number;
+    arrived: number;
+    completed: number;
+    cancelled: number;
+    available_doctors: number;
+  } | null;
   const pageHref = (next: number) =>
     `${routeUrl()}&page=${next}${search ? `&q=${encodeURIComponent(search)}` : ""}`;
+  const appointmentHref = (next: number) =>
+    `${routeUrl()}&visitPage=${next}${clinician ? `&clinician=${clinician}` : ""}`;
   const status =
     typeof query.result === "string" &&
     Object.hasOwn(resultMessages, query.result)
@@ -749,6 +905,12 @@ export async function CareWorkspace({
       <header className="space-y-3 rounded-xl border border-border bg-white p-5 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Brand size="small" />
+          <Link
+            href="/workspace/notifications"
+            className="text-sm text-primary underline"
+          >
+            Notifications
+          </Link>
           <Link href="/workspace" className="text-sm text-primary underline">
             Account workspace
           </Link>
@@ -782,6 +944,28 @@ export async function CareWorkspace({
         </p>
       )}
 
+      {metrics && (
+        <section className={panel}>
+          <h2 className="text-lg font-semibold">Today at this branch</h2>
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            {[
+              ["Appointments", metrics.appointments],
+              ["Waiting", metrics.waiting],
+              ["Checked in", metrics.arrived],
+              ["Completed", metrics.completed],
+              ["Cancelled", metrics.cancelled],
+              ...(route === "reception"
+                ? [["Doctors with open slots", metrics.available_doctors]]
+                : []),
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="text-xl font-bold">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
       {route === "reception" && (
         <div className="grid gap-5 lg:grid-cols-2">
           <section className={panel}>
@@ -919,6 +1103,13 @@ export async function CareWorkspace({
           {selected && (
             <IntakeForm location={location} visit={selected} intake={intake} />
           )}
+          {selected && (
+            <Documents
+              attachments={attachments}
+              visit={selected}
+              doctor={false}
+            />
+          )}
           <section className={panel}>
             <h2 className="text-lg font-semibold">Released records</h2>
             {!releasedResponse?.data?.length ? (
@@ -975,6 +1166,54 @@ export async function CareWorkspace({
             ) : (
               <p className="text-sm">No intake has been confirmed.</p>
             )}
+            <div className="space-y-2 border-t border-border pt-3">
+              <h3 className="text-sm font-semibold">
+                Prior encounters you can access
+              </h3>
+              {previousResponse?.data?.length ? (
+                <ul className="space-y-1 text-sm">
+                  {previousResponse.data.map((visit) => (
+                    <li key={visit.id}>
+                      <Link
+                        className="text-primary underline"
+                        href={routeUrl(visit.id)}
+                      >
+                        {date.format(new Date(visit.starts_at))} ·{" "}
+                        {words(visit.status)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No earlier visits are available.
+                </p>
+              )}
+            </div>
+            {timelineResponse?.data?.length ? (
+              <div className="space-y-2 border-t border-border pt-3">
+                <h3 className="text-sm font-semibold">Consultation timeline</h3>
+                <ol className="space-y-2 text-sm">
+                  {timelineResponse.data.map(
+                    (event: {
+                      id: string;
+                      event: string;
+                      created_at: string;
+                    }) => (
+                      <li key={event.id}>
+                        <time
+                          dateTime={event.created_at}
+                          className="text-muted-foreground"
+                        >
+                          {date.format(new Date(event.created_at))}
+                        </time>{" "}
+                        · {event.event}
+                      </li>
+                    ),
+                  )}
+                </ol>
+              </div>
+            ) : null}
             {["waiting", "called"].includes(selected.status) && (
               <VisitAction
                 route={route}
@@ -1003,9 +1242,36 @@ export async function CareWorkspace({
         </div>
       )}
 
+      {route === "doctor" && selected && (
+        <Documents attachments={attachments} visit={selected} doctor />
+      )}
       {route !== "patient" && (
         <section className={panel}>
-          <h2 className="text-lg font-semibold">Current queue</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">Current queue</h2>
+            <QueueRefresh automatic={!selected} />
+          </div>
+          {route === "reception" && (
+            <form className="flex flex-wrap items-end gap-3">
+              <input type="hidden" name="branch" value={location.branch_id} />
+              <label className="text-sm font-medium">
+                Filter by doctor
+                <select
+                  name="clinician"
+                  defaultValue={clinician ?? ""}
+                  className={textBox}
+                >
+                  <option value="">All doctors</option>
+                  {doctors.map((doctor) => (
+                    <option key={doctor.id} value={doctor.id}>
+                      {doctor.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button variant="outline">Apply filter</Button>
+            </form>
+          )}
           {!queue.length && (
             <p className="text-sm">
               No patients are waiting or in consultation.
@@ -1103,6 +1369,21 @@ export async function CareWorkspace({
             </li>
           ))}
         </ul>
+        <nav
+          className="flex gap-4 text-sm text-primary"
+          aria-label="Appointment pages"
+        >
+          {appointmentPage > 1 && (
+            <Link href={appointmentHref(appointmentPage - 1)}>
+              Previous appointments
+            </Link>
+          )}
+          {(visitsResponse.count ?? 0) > appointmentOffset + 20 && (
+            <Link href={appointmentHref(appointmentPage + 1)}>
+              Next appointments
+            </Link>
+          )}
+        </nav>
       </section>
     </div>
   );

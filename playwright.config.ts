@@ -8,7 +8,16 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     baseURL,
-    launchOptions: { executablePath: process.env.E2E_CHROMIUM_PATH },
+    launchOptions: {
+      executablePath: process.env.E2E_CHROMIUM_PATH,
+      args:
+        process.env.E2E_CARE_STORAGE === "true"
+          ? [
+              "--use-fake-device-for-media-stream",
+              "--use-fake-ui-for-media-stream",
+            ]
+          : undefined,
+    },
   },
   webServer: {
     command: `pnpm start --port ${port}`,

@@ -328,6 +328,22 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await patient.getByRole("button", { name: "Confirm intake" }).click();
       await expect(patient.getByText("Changes saved.")).toBeVisible();
 
+      if (process.env.E2E_CARE_STORAGE === "true") {
+        await patient.locator('input[type="file"]').setInputFiles({
+          name: "synthetic-report.pdf",
+          mimeType: "application/pdf",
+          buffer: Buffer.from("%PDF-1.4\nSynthetic report fixture\n%%EOF\n"),
+        });
+        await patient
+          .getByRole("button", { name: "Upload private document" })
+          .click();
+        await expect(patient.getByText("Private upload saved.")).toBeVisible();
+        const link = patient.getByRole("link", { name: /^Download report/ });
+        const href = await link.getAttribute("href");
+        expect((await patient.request.get(href!)).status()).toBe(200);
+        expect((await desk.request.get(href!)).status()).toBe(404);
+      }
+
       await desk.reload();
       await desk.getByRole("button", { name: "Check in", exact: true }).click();
       await expect(
@@ -340,6 +356,40 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         .click();
       await expect(doctor.getByText("Synthetic complaint")).toBeVisible();
       await doctor.getByRole("button", { name: "Start consultation" }).click();
+      if (process.env.E2E_CARE_STORAGE === "true") {
+        const report = doctor.getByRole("link", { name: /^Download report/ });
+        await expect(report).toBeVisible();
+        expect(
+          (
+            await doctor.request.get((await report.getAttribute("href"))!)
+          ).status(),
+        ).toBe(200);
+        await doctor
+          .getByRole("checkbox", { name: /I obtained consent/ })
+          .check();
+        await doctor.getByRole("button", { name: "Start recording" }).click();
+        await expect(
+          doctor.getByRole("button", { name: "Stop recording" }),
+        ).toBeVisible();
+        await doctor.waitForTimeout(1200);
+        await doctor.getByRole("button", { name: "Stop recording" }).click();
+        await expect(doctor.locator("audio")).toBeVisible();
+        await doctor
+          .getByRole("button", { name: "Save private recording" })
+          .click();
+        await expect(
+          doctor.getByRole("link", { name: /^Download recording/ }),
+        ).toBeVisible();
+        await patient.reload();
+        await expect(
+          patient.getByRole("link", { name: /^Download recording/ }),
+        ).toHaveCount(0);
+        doctor.once("dialog", (dialog) => dialog.accept());
+        await doctor.getByRole("button", { name: "Delete recording" }).click();
+        await expect(
+          doctor.getByRole("link", { name: /^Download recording/ }),
+        ).toHaveCount(0);
+      }
       for (const field of ["Subjective", "Objective", "Assessment", "Plan"])
         await doctor
           .getByLabel(field, { exact: true })
@@ -349,10 +399,32 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await doctor.getByRole("button", { name: "Approve record" }).click();
       await doctor.getByRole("button", { name: "Release to patient" }).click();
       await expect(doctor.getByText("released", { exact: true })).toBeVisible();
+      const printable = await doctor
+        .getByRole("link", { name: "Open printable record" })
+        .getAttribute("href");
+      const printPage = await staffContext.newPage();
+      await printPage.goto(printable!);
+      await expect(
+        printPage.getByRole("heading", { name: "MedScribeAI clinical record" }),
+      ).toBeVisible();
+      expect(
+        (await printPage.pdf({ format: "A4" })).subarray(0, 4).toString(),
+      ).toBe("%PDF");
+      await printPage.close();
       await patient.reload();
       await patient.getByText(/^Version 1 ·/).click();
       await expect(
         patient.getByText("Synthetic Assessment", { exact: true }),
+      ).toBeVisible();
+      await patient.getByRole("link", { name: "Notifications" }).click();
+      const release = patient
+        .getByRole("listitem")
+        .filter({ hasText: "Medical record released" });
+      await release.getByRole("button", { name: "Mark as read" }).click();
+      await expect(release.getByText(/· Read$/)).toBeVisible();
+      await page.getByRole("link", { name: "Reports", exact: true }).click();
+      await expect(
+        page.getByText("Registered patients", { exact: true }),
       ).toBeVisible();
     } finally {
       await staffContext.close();

@@ -24,3 +24,5 @@ Stop your development server before running the integration suite so Playwright 
 For the optional platform browser test, also set `E2E_PLATFORM_DB_CONTAINER=supabase_db_medscribeai-v02`. It grants and removes privileges on a generated synthetic account in the local container.
 
 Apply pending migrations with `pnpm exec supabase migration up --local` when reusing an existing local database. To exercise clinic invitation email, set `CLINIC_LOCAL_MAILPIT=true` for the running application or browser test command.
+
+For clinical workflows keep Storage enabled. Run the [care verification commands](../testing/CARE_TESTS.md) against disposable synthetic data.

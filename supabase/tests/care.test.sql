@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(19);
+select plan(26);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
@@ -54,5 +54,14 @@ set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
 select is((select count(*) from care_released_records()),1::bigint,'linked patient sees the released note');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000004';
 select is((select count(*) from care_released_records()),0::bigint,'unrelated account cannot see released notes');
+select is((select count(*) from care_notifications),0::bigint,'unrelated user has no notifications');
+select ok(not care_document_access(current_setting('care_test.visit')||'/patient/report/c5000000-0000-4000-8000-000000000001.pdf','read'),'unrelated user cannot read visit document');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
+select is((select count(*) from care_notifications where event='Medical record released'),1::bigint,'release notification appears once for patient');
+select lives_ok($$select care_read_notification((select id from care_notifications where event='Medical record released'))$$,'patient can mark notification read');
+select ok(not care_document_access(current_setting('care_test.visit')||'/audio/recording/c5000000-0000-4000-8000-000000000001.webm','read'),'patient cannot access internal recording');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
+select ok(not care_document_access(current_setting('care_test.visit')||'/audio/recording/c5000000-0000-4000-8000-000000000001.webm','insert'),'audio upload requires consent');
+select lives_ok($$select care_confirm_audio_consent(current_setting('care_test.visit')::uuid)$$,'assigned doctor records audio consent');
 select * from finish();
 rollback;

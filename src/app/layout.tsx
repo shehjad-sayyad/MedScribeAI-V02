@@ -31,7 +31,7 @@ export default function RootLayout({
         <a href="#main" className="sr-only focus:not-sr-only">
           Skip to content
         </a>
-        <header className="border-b border-border bg-white">
+        <header className="border-b border-border bg-white print:hidden">
           <div className="wrap flex flex-wrap items-center justify-between gap-4 py-4">
             <Brand />
             <nav
@@ -54,7 +54,7 @@ export default function RootLayout({
           </div>
         </header>
         <main id="main">{children}</main>
-        <footer className="border-t border-border bg-[#0B1F3A] py-10 text-slate-100">
+        <footer className="border-t border-border bg-[#0B1F3A] py-10 text-slate-100 print:hidden">
           <div className="wrap flex flex-wrap justify-between gap-8">
             <div>
               <Brand mode="dark" />
