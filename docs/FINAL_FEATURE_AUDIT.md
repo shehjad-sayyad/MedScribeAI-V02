@@ -23,3 +23,15 @@ Existing migrations keep platform and clinical access separate. Clinic permissio
 The cross-role Chromium journey passed through platform approval, clinic setup and staff invitations, reception and doctor workflows, clinical consultation with two medications, and patient-only record release and printing. The same run checked denial of clinic billing and reporting for reception, and denial of a suspended account's old session after reactivation. The database suite separately checks revision conflicts, branch closures, RLS, and report authorization.
 
 The latest workspace coverage and remaining items are tracked in [PROJECT_STATUS.md](../PROJECT_STATUS.md).
+
+## Enterprise baseline
+
+| Item | Status at 26f8022 |
+| --- | --- |
+| Calendar grid, continuous autosave, field performance | MISSING |
+| Operations metrics, mobile admin performance, localization | PARTIALLY_IMPLEMENTED |
+| Prescription strength and route | MISSING |
+| Independent clinical review | REQUIRES_CLINICAL_VALIDATION |
+| Production identity recovery and payments | DEFERRED_EXTERNAL_SERVICE |
+| Validated interoperability | REQUIRES_CLINICAL_VALIDATION |
+| External model integration | DEFERRED_AI |

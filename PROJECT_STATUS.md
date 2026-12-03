@@ -58,3 +58,8 @@ Remaining release work includes production privacy and clinical validation, glob
 - **Verified locally** — Lint, strict TypeScript, production build, 6 unit tests, 130 PostgreSQL assertions, 8 Chromium tests, and two runs of the synthetic demo seed. Browser coverage includes account suspension and stale-token denial, a two-medication consultation, record release, patient printing, and clinic report access controls.
 - **Pending** — Calendar-grid scheduling, richer operational metrics, continuous clinical autosave, complete localization, discrete prescription strength and route fields, a production recovery process, payment processing, certified interoperability, and field performance measurement. External AI remains disabled.
 - **Release evidence** — 48 screenshots across 16 public and authenticated views, with desktop, tablet and mobile overflow checks. Recorded three-run local navigation medians against the exact baseline. The dependency audit reported zero advisories. See the [gallery](docs/screenshots/README.md) and [performance measurements](docs/design/PERFORMANCE.md).
+
+## Enterprise product continuation
+
+- Verified the clean local and GitHub release baseline at 26f802279e8a57784f80b4e55ab508b52f5c03ff and branched for the enterprise work.
+- Recorded remaining work and competitor references. The Cloud network returned 403 for the 14 official competitor websites.
