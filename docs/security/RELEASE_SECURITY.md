@@ -17,3 +17,9 @@ Public requests are length constrained and rate limited per normalized email. Up
 Transfers need the current and destination verified accounts. For an inaccessible original account, submit a request to a separately authorized privacy team, verify identity outside the application, approve with dual control and record the evidence and audit reference. The prototype has no self-service recovery bypass or field validation workflow.
 
 Before real patient use, obtain legal, privacy and clinical reviews, defined retention and consent rules, independent validation, deployment and disaster recovery testing, support procedures and monitoring.
+
+### Claim and interview provenance
+
+Assigned clinicians register claims from the latest saved SOAP draft. Registration and review share the appointment lock used by clinical record updates. Supported decisions require a source on the visit. A correction requires the old wording to be removed and the replacement to exist in the saved section. The database blocks submission when any registered claim lacks a current decision supporting the wording or recording the correction. Standard clinical approval still applies after submission.
+
+Claim text, clinical transcript excerpts, and clinician override reasons stay outside the patient release projection. Interview responses remain available to the linked patient and the assigned doctor. Only the assigned doctor receives internal override reasons. The browser receives immutable question versions and the server validates active branches from the pinned version before appending history.

@@ -1,3 +1,10 @@
+import { VisitInterview, type InterviewRun } from "./interview";
+import type { InterviewQuestion } from "@/lib/interview";
+import {
+  consultationLanguages,
+  consultationLanguage,
+} from "@/lib/clinical-language";
+import { ClinicalClaims, type Claim } from "./claims";
 import { AppointmentCalendar } from "./appointment-calendar";
 import { DraftGuard } from "./draft-guard";
 import {
@@ -120,6 +127,10 @@ const labels = {
   released: "Release to patient",
 };
 const resultMessages = {
+  "claim-review":
+    "Resolve each registered claim for the current draft before submitting for review.",
+  claim:
+    "Check the saved claim wording and citation. A supported claim needs an accessible source.",
   evidence:
     "Select a saved SOAP section and an available source. Supported reviews require evidence.",
   clinical:
@@ -503,6 +514,8 @@ function DoctorRecord({
   history,
   intake,
   evidence,
+  claims,
+  documents,
 }: {
   location: Context;
   visit: Visit;
@@ -510,6 +523,8 @@ function DoctorRecord({
   history: RecordRow[];
   intake: Intake | null;
   evidence: EvidenceReview[];
+  claims: Claim[];
+  documents: Attachment[];
 }) {
   const next =
     record?.status === "draft"
@@ -634,6 +649,47 @@ function DoctorRecord({
               ))}
             </ul>
           )}
+        </section>
+      )}
+      {record && (
+        <ClinicalClaims
+          branch={location.branch_id}
+          visit={visit.id}
+          record={record.id}
+          revision={record.revision ?? 0}
+          draft={record.status === "draft"}
+          claims={claims}
+          documents={documents}
+        />
+      )}
+      {record?.status === "draft" && (
+        <section className="space-y-2 rounded-lg border border-border p-4">
+          <h3 className="font-semibold">Draft completeness</h3>
+          <p className="text-sm text-muted-foreground">
+            Checks whether saved fields and registered claim reviews are
+            present.
+          </p>
+          <ul className="space-y-1 text-sm">
+            {soap.map(([key, label]) => (
+              <li key={key}>
+                {label}: {record[key].trim() ? "Documented" : "Missing"}
+              </li>
+            ))}
+            <li>Visit intake: {intake ? "Available" : "Missing"}</li>
+            <li>
+              Registered claims:{" "}
+              {claims.length
+                ? claims.filter((claim) =>
+                    claim.care_claim_reviews.some(
+                      (review) => review.revision === record.revision,
+                    ),
+                  ).length +
+                  " of " +
+                  claims.length +
+                  " reviewed in this revision"
+                : "None registered"}
+            </li>
+          </ul>
         </section>
       )}
       {next && record && (
@@ -1024,6 +1080,44 @@ export async function CareWorkspace({
     throw new Error("Visit documentation could not be loaded");
   const intake = intakeResponse?.data as Intake | null;
   const history = (recordResponse?.data ?? []) as RecordRow[];
+  const interviewResult =
+    selected && route !== "reception"
+      ? await client.rpc("care_interview_history", { visit: selected.id })
+      : null;
+  if (interviewResult?.error)
+    throw new Error("Interview history could not be loaded");
+  const interviewHistory = (interviewResult?.data ?? []) as InterviewRun[];
+  const interviewBank = interviewResult
+    ? await (
+        interviewHistory[0]
+          ? client
+              .from("care_interview_banks")
+              .select("version,questions")
+              .eq("version", interviewHistory[0].bank_version)
+          : client
+              .from("care_interview_banks")
+              .select("version,questions")
+              .order("version", { ascending: false })
+              .limit(1)
+      ).maybeSingle()
+    : null;
+  if (interviewBank?.error)
+    throw new Error("Interview question bank could not be loaded");
+
+  const languageResponse =
+    route === "doctor" && selected
+      ? await client
+          .from("care_consultation_language")
+          .select("language")
+          .eq("visit_id", selected.id)
+          .maybeSingle()
+      : null;
+  if (languageResponse?.error)
+    throw new Error("Consultation language could not be loaded");
+  const spokenLanguage =
+    consultationLanguage.safeParse(languageResponse?.data?.language).data ??
+    "und";
+
   const evidenceResponse =
     route === "doctor" && history[0]
       ? await client
@@ -1035,6 +1129,18 @@ export async function CareWorkspace({
           .order("reviewed_at", { ascending: false })
           .limit(15)
       : null;
+  const claimResponse =
+    route === "doctor" && history[0]
+      ? await client
+          .from("care_claims")
+          .select(
+            "id,section,claim_text,care_claim_reviews(id,revision,decision,source_kind,source_locator,source_excerpt,correction,document_page,note,reviewed_at)",
+          )
+          .eq("record_id", history[0].id)
+          .order("created_at")
+      : null;
+  if (claimResponse?.error)
+    throw new Error("Clinical claim history could not be loaded");
   if (evidenceResponse?.error)
     throw new Error("Evidence review history could not be loaded");
 
@@ -1185,6 +1291,26 @@ export async function CareWorkspace({
           <Button variant="outline">Apply language</Button>
         </form>
       )}
+      {selected && route !== "reception" && interviewBank?.data && (
+        <VisitInterview
+          key={`${selected.id}-${interviewHistory[0]?.id ?? 0}`}
+          branch={location.branch_id}
+          visit={selected.id}
+          route={route}
+          language={language}
+          editable={(route === "patient"
+            ? ["booked", "waiting", "called"]
+            : ["in_consultation", "completed"]
+          ).includes(selected.status)}
+          bank={
+            interviewBank.data as {
+              version: number;
+              questions: InterviewQuestion[];
+            }
+          }
+          history={interviewHistory}
+        />
+      )}
       {status && (
         <p role="status" className="rounded border border-border bg-white p-3">
           {status}
@@ -1302,7 +1428,7 @@ export async function CareWorkspace({
       {route === "patient" && (
         <div className="grid gap-5 lg:grid-cols-2">
           <section className={panel}>
-            <h2 className="text-lg font-semibold">My profile</h2>
+            <h2 className="text-lg font-semibold">{copy.profile}</h2>
             <p>
               {patients[0]?.name} · #{patients[0]?.patient_number}
             </p>
@@ -1505,6 +1631,42 @@ export async function CareWorkspace({
             )}
           </section>
           {["in_consultation", "completed"].includes(selected.status) && (
+            <section className={panel}>
+              <h2 className="font-semibold">Consultation language</h2>
+              <p className="text-sm">
+                Recorded language: {consultationLanguages[spokenLanguage]}
+              </p>
+              {!history.some((item) =>
+                ["approved", "released"].includes(item.status ?? ""),
+              ) && (
+                <Form
+                  route="doctor"
+                  action="consultation-language"
+                  location={location}
+                  visit={selected.id}
+                  label="Save consultation language"
+                >
+                  <label className="text-sm">
+                    Spoken language
+                    <select
+                      name="language"
+                      defaultValue={spokenLanguage}
+                      className="field"
+                    >
+                      {Object.entries(consultationLanguages).map(
+                        ([code, label]) => (
+                          <option key={code} value={code}>
+                            {label}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                </Form>
+              )}
+            </section>
+          )}
+          {["in_consultation", "completed"].includes(selected.status) && (
             <DoctorRecord
               location={location}
               visit={selected}
@@ -1512,6 +1674,8 @@ export async function CareWorkspace({
               history={history}
               intake={intake}
               evidence={(evidenceResponse?.data ?? []) as EvidenceReview[]}
+              claims={(claimResponse?.data ?? []) as Claim[]}
+              documents={attachments}
             />
           )}
         </div>
@@ -1585,9 +1749,15 @@ export async function CareWorkspace({
         </section>
       )}
       <section className={panel}>
-        <h2 className="text-lg font-semibold">Appointments</h2>
+        <h2 className="text-lg font-semibold">
+          {route === "patient" ? copy.appointments : "Appointments"}
+        </h2>
         {!visits.length && (
-          <p className="text-sm">No appointments for this branch.</p>
+          <p className="text-sm">
+            {route === "patient"
+              ? copy.noAppointments
+              : "No appointments for this branch."}
+          </p>
         )}
         <ul className="divide-y divide-border">
           {visits.map((visit) => (
@@ -1613,7 +1783,7 @@ export async function CareWorkspace({
                     href={routeUrl(visit.id)}
                     className="text-sm text-primary underline"
                   >
-                    {route === "doctor" ? "Open encounter" : "Open intake"}
+                    {route === "doctor" ? "Open encounter" : copy.openIntake}
                   </Link>
                 )}
                 {visit.status === "booked" && route !== "doctor" && (

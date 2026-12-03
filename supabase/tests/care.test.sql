@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(59);
+select plan(77);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
@@ -33,6 +33,10 @@ select is((select count(*) from care_portal_locations()),1::bigint,'verified pat
 select lives_ok($$select care_book_visit(current_setting('care_test.patient')::uuid,current_setting('care_test.slot')::uuid,null)$$,'own linked patient can book');
 select throws_ok($$select care_book_visit(current_setting('care_test.patient')::uuid,current_setting('care_test.slot')::uuid,null)$$,'23505',null,'unique slot claim denies double booking');
 select set_config('care_test.visit',(select id::text from care_appointments where patient_id=current_setting('care_test.patient')::uuid),true) as visit \gset
+select throws_ok($$select care_save_interview(current_setting('care_test.visit')::uuid,1,0,'{"has_notes":"yes","needs_assistance":"yes"}',null)$$,'23514','Complete each visible interview question','interview refuses a hidden branch answer');
+select lives_ok($$select care_save_interview(current_setting('care_test.visit')::uuid,1,0,'{"has_notes":"yes","notes_format":"written"}',null)$$,'patient saves deterministic branch');
+select set_config('care_test.interview',(select id::text from care_interview_history(current_setting('care_test.visit')::uuid)),true) as interview_id \gset
+select throws_ok($$select care_save_interview(current_setting('care_test.visit')::uuid,1,0,'{"has_notes":"yes","notes_format":"written"}',null)$$,'40001',null,'stale interview submissions cannot replace history');
 select lives_ok($$select care_save_intake(current_setting('care_test.visit')::uuid,'Synthetic complaint','Synthetic symptom','One day',3,'None supplied','None supplied','Synthetic history',true)$$,'patient confirms intake');
 
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
@@ -42,6 +46,9 @@ select lives_ok($$select care_change_visit(current_setting('care_test.visit')::u
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
 select is((select complaint from care_intake),'Synthetic complaint','assigned doctor sees intake');
 select lives_ok($$select care_change_visit(current_setting('care_test.visit')::uuid,'in_consultation')$$,'assigned doctor starts encounter');
+select lives_ok($$select care_save_interview(current_setting('care_test.visit')::uuid,1,current_setting('care_test.interview')::bigint,'{"has_notes":"no","needs_assistance":"yes"}','Synthetic correction')$$,'assigned clinician can override with reason');
+select lives_ok($$select care_set_consultation_language(current_setting('care_test.visit')::uuid,'mul')$$,'assigned clinician can record a mixed-language consultation');
+select is((select language from care_consultation_language),'mul','consultation language persists');
 select lives_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,0,0,'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript','[]'::jsonb)$$,'doctor saves a manual SOAP draft');
 select set_config('care_test.record',(select id::text from care_records),true) as record \gset
 select lives_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript',
@@ -53,6 +60,16 @@ select lives_ok($$select care_review_evidence(current_setting('care_test.record'
 select is((select source_text from care_evidence_reviews),'Synthetic complaint','review captures actual immutable source text');
 select throws_ok($$select care_review_evidence(current_setting('care_test.record')::uuid,0,'subjective','complaint','supported','stale')$$,'40001','The record has changed. Review the latest draft before saving.','stale evidence review is denied');
 select throws_ok($$select care_review_evidence(current_setting('care_test.record')::uuid,(select revision from care_records),'subjective','none','supported','missing')$$,'23514','Select available evidence for this review','supported review requires a source');
+select lives_ok($$select care_register_claim(current_setting('care_test.record')::uuid,(select revision from care_records),'subjective','Synthetic subjective')$$,'assigned clinician registers an exact clinical claim');
+select set_config('care_test.claim',(select id::text from care_claims),true) as claim_id \gset
+select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'23514','Resolve registered claims against the current draft before review','unreviewed claims block review');
+select throws_ok($$select care_decide_claim(current_setting('care_test.claim')::uuid,(select revision from care_records),'supported','transcript',null,999,2,null,null,'')$$,'23514',null,'out-of-bounds transcript citation rejected');
+select lives_ok($$select care_decide_claim(current_setting('care_test.claim')::uuid,(select revision from care_records),'supported','intake','complaint',null,null,null,null,'Synthetic verification')$$,'clinician cites original intake');
+select is((select source_excerpt from care_claim_reviews),'Synthetic complaint','claim cites immutable intake text');
+select lives_ok($$select care_decide_claim(current_setting('care_test.claim')::uuid,(select revision from care_records),'contradictory','intake','complaint',null,null,null,null,'Synthetic contradiction')$$,'clinician records contradiction without overwriting history');
+select lives_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'Revised synthetic statement','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript',(select medications from care_records))$$,'clinician corrects a saved draft');
+select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'23514','Resolve registered claims against the current draft before review','old decision cannot be carried forward after edit');
+select lives_ok($$select care_decide_claim(current_setting('care_test.claim')::uuid,(select revision from care_records),'corrected','intake','complaint',null,null,null,'Revised synthetic statement','Synthetic correction')$$,'clinician records exact replacement with correction provenance');
 select lives_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'doctor submits the note for review');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
 select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'approved')$$,'42501',null,'reception cannot approve clinical records');
@@ -61,6 +78,9 @@ select lives_ok($$select care_advance_record_revision(current_setting('care_test
 select lives_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'released')$$,'assigned doctor releases approved note');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
 select ok(care_printable_release(current_setting('care_test.record')::uuid) is not null,'patient can print own release');
+select is((select count(*) from care_interview_history(current_setting('care_test.visit')::uuid) where override_reason is not null),0::bigint,'patient history omits internal override reasons');
+select is((select count(*) from care_consultation_language),0::bigint,'patient cannot read internal language metadata');
+select is((select count(*) from care_claim_reviews),0::bigint,'patient cannot read claim review history');
 select is((select count(*) from care_evidence_reviews),0::bigint,'patient cannot read internal evidence history');
 select ok(not (care_printable_release(current_setting('care_test.record')::uuid) ? 'transcript'),'print projection excludes internal transcript');
 select is((select count(*) from care_released_records()),1::bigint,'linked patient sees the released note');

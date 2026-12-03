@@ -5,11 +5,35 @@ import {
   test,
   type APIRequestContext,
   type Page,
+  type Locator,
 } from "@playwright/test";
 
 import { Secret, TOTP } from "otpauth";
 
 const mailOrigin = process.env.E2E_MAILPIT_URL;
+
+async function captureP0(page: Page, panel: Locator, name: string) {
+  if (process.env.E2E_P0_SCREENSHOTS !== "true") return;
+  const original = page.viewportSize();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [size, [width, height]] of Object.entries({
+    desktop: [1440, 960],
+    tablet: [768, 1024],
+    mobile: [390, 844],
+  })) {
+    await page.setViewportSize({ width, height });
+    await expect(panel).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await panel.screenshot({
+      path: `docs/screenshots/${name}-${size}.png`,
+      animations: "disabled",
+    });
+  }
+  if (original) await page.setViewportSize(original);
+  await page.emulateMedia({ reducedMotion: null });
+}
 
 async function openEmailLink(
   page: Page,
@@ -323,6 +347,25 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await patient.locator('select[name="slot"]').selectOption({ index: 1 });
       await patient.getByRole("button", { name: "Book appointment" }).click();
       await patient.getByRole("link", { name: "Open intake" }).click();
+      await patient
+        .getByLabel("Did you prepare notes for this visit?")
+        .selectOption("yes");
+      await patient
+        .getByLabel("What format are your notes in?")
+        .selectOption("written");
+      await patient.getByRole("button", { name: "Save interview" }).click();
+      await patient.waitForURL(/result=saved/);
+      await expect(patient.locator("progress")).toHaveAttribute("value", "2");
+      await captureP0(
+        patient,
+        patient.locator("section").filter({
+          has: patient.getByRole("heading", {
+            name: "Visit preparation interview",
+          }),
+        }),
+        "adaptive-interview",
+      );
+
       await patient.getByLabel("Chief complaint").fill("Synthetic complaint");
       await patient.getByLabel("Symptoms").fill("Synthetic symptoms");
       await patient.getByRole("checkbox", { name: /I confirm/ }).check();
@@ -431,6 +474,24 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await expect(
         doctor.getByText("subjective · supported · current revision"),
       ).toBeVisible();
+      await doctor.getByLabel("Exact claim text").fill("Synthetic Subjective");
+      await doctor.getByRole("button", { name: "Register claim" }).click();
+      await doctor
+        .getByText("subjective · unreviewed · Synthetic Subjective")
+        .click();
+      await doctor.getByLabel("Source type").selectOption("intake");
+      await doctor
+        .getByLabel("Intake field key or private document path")
+        .fill("complaint");
+      await doctor.getByRole("button", { name: "Save claim decision" }).click();
+      await expect(
+        doctor.getByText("subjective · supported · Synthetic Subjective"),
+      ).toBeVisible();
+      await captureP0(
+        doctor,
+        doctor.locator("#clinical-claims"),
+        "clinical-claims",
+      );
       await doctor.getByRole("button", { name: "Submit for review" }).click();
       await doctor.getByRole("button", { name: "Approve record" }).click();
       await doctor.getByRole("button", { name: "Release to patient" }).click();

@@ -98,3 +98,9 @@ MedScribeAI connects synthetic clinic onboarding, registration, appointment mana
 ### Enterprise branch
 
 Open `/product-tour` for the public synthetic journey and `/clinical-intelligence` for the eight capability areas. Reception has a branch calendar. Assigned clinicians can record manual evidence decisions against saved SOAP sections and visit intake or a transcript. See the [implementation matrix](docs/product/USP_IMPLEMENTATION_MATRIX.md) for limits and model dependencies.
+
+### Claim verification and interviews
+
+In a synthetic encounter, save a SOAP draft, register an exact excerpt under **Clinical claims**, then record a manual decision and source. A supported claim requires an accessible citation. Edits require a fresh review before submitting the draft. To record a correction, update the SOAP text first and use the exact saved replacement. Clinical approval and release remain separate steps.
+
+The synthetic visit preparation interview branches on prior answers, retains versioned history and supports an audited clinician override. Interview questions are examples for testing the workflow. Consultation language is recorded separately from the original text. Structured transcript and entity contracts are available for later integration.

@@ -19,3 +19,7 @@ Acceptance requires tested tenant isolation and working end-to-end clinic workfl
 ## Enterprise capability order
 
 Implement the four priority-zero capabilities before expanding the four priority-one workflows. Track individual manual workflows, their authorization tests, and model dependencies in the [USP implementation matrix](docs/product/USP_IMPLEMENTATION_MATRIX.md).
+
+### Remaining after the P0 workflow checkpoint
+
+Expand the bank management UI and evidence viewer before extending the longitudinal timeline, governed feedback, and private document comparison. The draft checklist is limited to saved-field presence. Autosave, prescription strength and route, advanced calendar operations, analytics, and the remaining marketing motion work are still open.

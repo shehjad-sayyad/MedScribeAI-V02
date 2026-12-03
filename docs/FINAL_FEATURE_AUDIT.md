@@ -37,3 +37,7 @@ The latest workspace coverage and remaining items are tracked in [PROJECT_STATUS
 | External model integration | DEFERRED_AI |
 
 The enterprise milestone adds a scoped calendar with booked visits, open slots and closures. Department and appointment-type filters, drag-and-drop rescheduling and separate unavailability rules remain open. The [USP matrix](product/USP_IMPLEMENTATION_MATRIX.md) identifies the implemented scope and remaining work for each priority.
+
+### P0 continuation
+
+Individual claim provenance, consultation language and the synthetic conditional interview now have working paths in the existing visit workspace. The [USP matrix](product/USP_IMPLEMENTATION_MATRIX.md) describes supported evidence types, review behavior and integration limits. External models stay disabled.

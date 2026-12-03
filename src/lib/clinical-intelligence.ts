@@ -3,32 +3,33 @@ export const clinicalIntelligence = [
     slug: "claim-verification",
     title: "Clinical Hallucination Detection",
     current:
-      "Clinicians can record manual evidence decisions for saved SOAP sections and approve the record before release.",
+      "Clinicians can verify individual SOAP claims and document corrections before approving a record.",
     planned:
-      "Claim-level verification against visit sources and model-generated output.",
+      "Evaluated automated claim verification and independent review workflows.",
   },
   {
     slug: "multilingual",
     title: "Indian Multilingual Clinical Intelligence",
     current:
-      "Patients can select English, Hindi, or Marathi for parts of the portal. Intake preserves the original text.",
+      "Patients can use the interview in English, Hindi, or Marathi. Clinicians can record the consultation language while preserving the original text.",
     planned:
       "Evaluated multilingual speech recognition, entity extraction, and expanded localization.",
   },
   {
     slug: "interview",
     title: "Adaptive Clinical Interview Engine",
-    current: "Patients supply structured intake for a scheduled visit.",
+    current:
+      "The synthetic visit interview asks follow-up questions based on prior answers and preserves answer history.",
     planned:
-      "Versioned conditional questions and follow-ups. Clinical question content requires validation.",
+      "Clinic-managed question banks and validated clinical interview content.",
   },
   {
     slug: "evidence",
     title: "Evidence-Linked Clinical Documentation",
     current:
-      "Assigned clinicians can link saved SOAP sections to original intake fields or the saved manual transcript.",
+      "Assigned clinicians can cite intake fields, transcript spans, and private visit documents from individual claims.",
     planned:
-      "More granular claim references, including document pages and audio timestamps.",
+      "Inline evidence highlighting, multiple sources per decision, and audio timestamps.",
   },
   {
     slug: "timeline",

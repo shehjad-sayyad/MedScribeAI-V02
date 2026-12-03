@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { consultationLanguage } from "@/lib/clinical-language";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,9 +19,11 @@ export async function saveCare(form: FormData) {
       "book",
       "transition",
       "intake",
+      "interview",
       "record",
       "advance",
       "evidence",
+      "consultation-language",
     ])
     .parse(form.get("action"));
   const id = (key: string) => uuid.parse(form.get(key));
@@ -91,6 +94,20 @@ export async function saveCare(form: FormData) {
               ])
               .parse(form.get("next")),
           });
+        case "interview":
+          return client.rpc("care_save_interview", {
+            visit: id("visit"),
+            bank: z.coerce.number().int().positive().parse(form.get("bank")),
+            previous: z.coerce
+              .number()
+              .int()
+              .nonnegative()
+              .parse(form.get("previous")),
+            responses: z
+              .record(z.string(), z.string())
+              .parse(JSON.parse(text("answers", 5000))),
+            reason: text("override", 500) || null,
+          });
         case "intake":
           return client.rpc("care_save_intake", {
             visit: id("visit"),
@@ -133,6 +150,11 @@ export async function saveCare(form: FormData) {
               duration: text(`duration-${index}`, 120),
               instructions: text(`instructions-${index}`, 1000),
             })).filter((item) => Object.values(item).some(Boolean)),
+          });
+        case "consultation-language":
+          return client.rpc("care_set_consultation_language", {
+            visit: id("visit"),
+            selected_language: consultationLanguage.parse(form.get("language")),
           });
         case "evidence":
           return client.rpc("care_review_evidence", {
@@ -181,27 +203,37 @@ export async function saveCare(form: FormData) {
           });
       }
     })();
-    code = rpc.error?.code;
+    code =
+      rpc.error?.message ===
+      "Resolve registered claims against the current draft before review"
+        ? "claim-review"
+        : rpc.error?.code;
   } catch (error) {
-    if (!(error instanceof z.ZodError || error instanceof RangeError))
+    if (!(
+      error instanceof z.ZodError ||
+      error instanceof RangeError ||
+      error instanceof SyntaxError
+    ))
       throw error;
     code = "validation";
   }
   search.set(
     "result",
-    code === "40001"
-      ? "stale"
-      : code === "23505"
-        ? "conflict"
-        : code === "23514"
-          ? action === "evidence"
-            ? "evidence"
-            : action === "record" || action === "advance"
-              ? "clinical"
-              : "unavailable"
-          : code
-            ? "failed"
-            : "saved",
+    code === "claim-review"
+      ? "claim-review"
+      : code === "40001"
+        ? "stale"
+        : code === "23505"
+          ? "conflict"
+          : code === "23514"
+            ? action === "evidence"
+              ? "evidence"
+              : action === "record" || action === "advance"
+                ? "clinical"
+                : "unavailable"
+            : code
+              ? "failed"
+              : "saved",
   );
   revalidatePath(`/${route}`);
   redirect(`/${route}?${search.toString()}`);

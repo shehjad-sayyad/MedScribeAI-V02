@@ -66,3 +66,10 @@ Remaining release work includes production privacy and clinical validation, glob
 - Implemented the teal and ivory design treatment, revised homepage and authentication panels, synthetic product tour, and clinical intelligence overview.
 - Added a branch calendar and revision-linked manual evidence review. Verified lint, TypeScript, the production build, 6 unit tests, and 137 database assertions. See the [USP implementation matrix](docs/product/USP_IMPLEMENTATION_MATRIX.md) for current limits.
 - All 9 Chromium tests passed on the configured local application port, including the synthetic cross-role workflow, calendar month filtering, manual evidence history, private documents and recordings, and the keyboard-driven public tour. The responsive run captured 54 screenshots over three widths. See the [visual and interaction review](docs/design/UX_AUDIT.md).
+
+## P0 clinical workflow continuation
+
+- Added revision-linked claim records, manual decisions, intake and transcript evidence, private document citations, and reviewed corrections. Registered claims must be resolved against the current draft before submission.
+- Added consultation language and transcript/entity contracts, more patient portal localization, and a versioned synthetic interview with deterministic branches, history and clinician overrides.
+- See the [USP matrix](docs/product/USP_IMPLEMENTATION_MATRIX.md) for remaining P0 work and dependencies. The P1 expansion and premium motion brief remain open. AI remains disabled.
+- Verified lint, TypeScript, production build, 8 unit tests and 155 pgTAP assertions. The database suite exercises unresolved claims, contradictions, documented corrections, invalid citation spans, language metadata, branched answers, stale submissions and private override reasons.

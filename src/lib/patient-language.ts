@@ -8,6 +8,11 @@ export type PatientLanguage = keyof typeof patientLanguages;
 export const patientCopy = {
   en: {
     portal: "Patient portal",
+    profile: "My profile",
+    appointments: "Appointments",
+    openIntake: "Open intake",
+    noAppointments: "No appointments for this branch.",
+    cancel: "Cancel appointment",
     account: "Account workspace",
     notifications: "Notifications",
     booking: "Book an appointment",
@@ -26,6 +31,11 @@ export const patientCopy = {
   },
   hi: {
     portal: "रोगी पोर्टल",
+    profile: "मेरी प्रोफ़ाइल",
+    appointments: "अपॉइंटमेंट",
+    openIntake: "प्रारंभिक जानकारी खोलें",
+    noAppointments: "इस शाखा में कोई अपॉइंटमेंट नहीं है।",
+    cancel: "अपॉइंटमेंट रद्द करें",
     account: "खाता कार्यक्षेत्र",
     notifications: "सूचनाएँ",
     booking: "अपॉइंटमेंट लें",
@@ -44,6 +54,11 @@ export const patientCopy = {
   },
   mr: {
     portal: "रुग्ण पोर्टल",
+    profile: "माझे प्रोफाइल",
+    appointments: "भेटी",
+    openIntake: "भेटीपूर्वीची माहिती उघडा",
+    noAppointments: "या शाखेत कोणत्याही भेटी नाहीत.",
+    cancel: "भेट रद्द करा",
     account: "खाते कार्यक्षेत्र",
     notifications: "सूचना",
     booking: "भेटीची वेळ ठरवा",
