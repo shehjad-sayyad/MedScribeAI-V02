@@ -31,7 +31,7 @@ export default function RootLayout({
         <a href="#main" className="sr-only focus:not-sr-only">
           Skip to content
         </a>
-        <header className="border-b border-border bg-white print:hidden">
+        <header className="border-b border-border bg-white/90 print:hidden">
           <div className="wrap flex flex-wrap items-center justify-between gap-4 py-4">
             <Brand />
             <nav

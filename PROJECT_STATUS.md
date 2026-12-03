@@ -40,3 +40,7 @@ Remaining release work includes production privacy and clinical validation, iden
 - **Measured** — Local mobile Chromium before/after LCP, CLS and resource weights recorded in the performance report. Clinic Admin now uses a single eligible-membership RPC. Restored baseline JavaScript transfer after branding.
 - **Tested** — Receptionist registration, scoped scheduling, patient booking and intake, check-in, doctor consultation, manual SOAP review and release, and patient access to the released record. Lint, typecheck, build, 3 unit tests, 97 database assertions, and 8 Chromium tests passed. The synthetic cross-role browser flow starts at platform approval and includes both staff invitations.
 - **Tested** — Final local checks passed lint, strict TypeScript, production build, 3 unit tests, 104 pgTAP assertions, and 8 Chromium tests with private Storage and synthetic microphone enabled. The browser journey included authorized file access, denied reception downloads, recording and removal, PDF export, notification read state and clinic reporting.
+
+## Product hardening
+
+- **Verified checkpoint** — Local five-account seeding ran twice. The guarded command only targets the default local Docker context. The disabled AI contract passed its unit tests. Baseline visual identity retained with a lightweight navy, blue and cyan page treatment.

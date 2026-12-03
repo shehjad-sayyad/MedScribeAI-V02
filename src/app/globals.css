@@ -68,3 +68,20 @@ a {
   border-radius: 0.45rem;
   background: white;
 }
+
+body {
+  background-image:
+    radial-gradient(
+      ellipse at 12% -8%,
+      rgb(34 211 238 / 13%),
+      transparent 35rem
+    ),
+    radial-gradient(ellipse at 92% 8%, rgb(37 99 235 / 12%), transparent 36rem),
+    linear-gradient(155deg, #edf5ff 0%, var(--background) 55%);
+  background-repeat: no-repeat;
+}
+@media print {
+  body {
+    background: #fff;
+  }
+}
