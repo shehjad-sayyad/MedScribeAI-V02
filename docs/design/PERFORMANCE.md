@@ -52,3 +52,7 @@ Local production build, Lighthouse 13.6, Chromium headless with simulated mobile
 | Product tour | 99 | 100 | 765 ms | 0.012 | 111 ms |
 
 An earlier homepage run while other browser work was active scored 71 for performance. The homepage remains a performance follow-up. Authenticated before-and-after timings and field INP were not measured in this checkpoint.
+
+## P0 and hosted-handover checkpoint
+
+Lighthouse on the local production homepage returned 99 for performance and 100 for accessibility in one mobile lab run. The earlier homepage result of 86 came from a different run. No matched baseline or deployed-site measurement was collected, so this result does not establish a performance improvement.

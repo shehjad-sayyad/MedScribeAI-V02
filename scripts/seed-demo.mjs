@@ -44,7 +44,11 @@ if (
 const key = config.SERVICE_ROLE_KEY || config.SECRET_KEY;
 if (!key) throw new Error("Local Supabase did not report a server credential.");
 
-const password = "LocalDemo-MedScribe-2026!";
+const password = process.env.MEDSCRIBE_DEMO_PASSWORD;
+if (!password || password.length < 16 || password.length > 72)
+  throw new Error(
+    "Set a disposable MEDSCRIBE_DEMO_PASSWORD of 16–72 characters.",
+  );
 const accounts = ["platform", "clinic", "doctor", "reception", "patient"];
 const headers = {
   apikey: key,

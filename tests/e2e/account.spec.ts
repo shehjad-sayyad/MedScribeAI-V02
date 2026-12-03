@@ -378,11 +378,17 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
           mimeType: "application/pdf",
           buffer: Buffer.from("%PDF-1.4\nSynthetic report fixture\n%%EOF\n"),
         });
+        const upload = patient.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === "/api/care/documents" &&
+            response.request().method() === "POST",
+        );
         await patient
           .getByRole("button", { name: "Upload private document" })
           .click();
-        await expect(patient.getByText("Private upload saved.")).toBeVisible();
+        expect((await upload).status()).toBe(201);
         const link = patient.getByRole("link", { name: /^Download report/ });
+        await expect(link).toBeVisible();
         const href = await link.getAttribute("href");
         expect((await patient.request.get(href!)).status()).toBe(200);
         expect((await desk.request.get(href!)).status()).toBe(404);
@@ -465,10 +471,19 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
             .fill("Synthetic fixture");
       }
       await doctor.getByRole("button", { name: "Save draft" }).click();
-      await doctor.getByLabel("SOAP section").selectOption("subjective");
-      await doctor.getByLabel("Evidence source").selectOption("complaint");
-      await doctor.getByLabel("Review decision").selectOption("supported");
-      await doctor
+      const evidenceForm = doctor.locator("form").filter({
+        has: doctor.getByRole("button", { name: "Save evidence review" }),
+      });
+      await evidenceForm
+        .locator('select[name="section"]')
+        .selectOption("subjective");
+      await evidenceForm
+        .locator('select[name="source"]')
+        .selectOption("complaint");
+      await evidenceForm
+        .locator('select[name="decision"]')
+        .selectOption("supported");
+      await evidenceForm
         .getByRole("button", { name: "Save evidence review" })
         .click();
       await expect(

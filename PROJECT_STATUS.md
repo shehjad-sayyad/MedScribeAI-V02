@@ -73,3 +73,9 @@ Remaining release work includes production privacy and clinical validation, glob
 - Added consultation language and transcript/entity contracts, more patient portal localization, and a versioned synthetic interview with deterministic branches, history and clinician overrides.
 - See the [USP matrix](docs/product/USP_IMPLEMENTATION_MATRIX.md) for remaining P0 work and dependencies. The P1 expansion and premium motion brief remain open. AI remains disabled.
 - Verified lint, TypeScript, production build, 8 unit tests and 155 pgTAP assertions. The database suite exercises unresolved claims, contradictions, documented corrections, invalid citation spans, language metadata, branched answers, stale submissions and private override reasons.
+
+## Hosted showcase access and release continuation
+
+- Verified the remote enterprise checkpoint and preserved its P0 implementation.
+- The hosting and Supabase connectors were unavailable in this session. The Cloud network returned 403 for Vercel, Netlify and Supabase management API requests. A hosted project, public URL and hosted demo accounts remain unverified.
+- Private document mutations now validate the canonical application origin. Fresh local demo fixtures require an operator-supplied password. The local-only demo guard remains in place.

@@ -16,6 +16,10 @@ if (
 )
   throw new Error("Synthetic screenshots require a loopback server.");
 
+const password = process.env.MEDSCRIBE_DEMO_PASSWORD;
+if (!password)
+  throw new Error("Set the password used for the local demo accounts.");
+
 const browser = await chromium.launch({
   executablePath: process.env.E2E_CHROMIUM_PATH,
 });
@@ -77,7 +81,7 @@ try {
         await page
           .getByLabel("Email")
           .fill(`demo-${name}@medscribe.example.test`);
-        await page.getByLabel("Password").fill("LocalDemo-MedScribe-2026!");
+        await page.getByLabel("Password").fill(password);
         await page
           .locator("form")
           .getByRole("button", { name: /Sign in/i })

@@ -35,7 +35,7 @@ Start Docker, run `pnpm install --frozen-lockfile`, `pnpm exec supabase start`, 
 
 Create the disposable accounts with `MEDSCRIBE_LOCAL_DEMO=true pnpm demo:seed`, then start Next.js with `pnpm dev`. The seed requires the default local Docker context and the named local Supabase project. It rejects production mode and hosted Supabase URLs.
 
-Sign in at `http://localhost:3000/login`. The local synthetic password for all five fixtures is `LocalDemo-MedScribe-2026!`.
+Sign in at `http://localhost:3000/login`. Set `MEDSCRIBE_DEMO_PASSWORD` in your shell to a new disposable local password of 16–72 characters before creating fresh demo fixtures. Existing fixtures keep the password used when they were created. Use a separate credential for any hosted environment.
 
 | Role                 | Local demo email                      | Dashboard             |
 | -------------------- | ------------------------------------- | --------------------- |
@@ -71,6 +71,7 @@ The [care workflow](docs/user-guides/CLINICAL_WORKFLOW.md), [care API](docs/api/
 | `NEXT_PUBLIC_SUPABASE_URL`             | Local API URL from `pnpm exec supabase status`, normally `http://127.0.0.1:54321` |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key from local Supabase status                                        |
 | `CLINIC_LOCAL_MAILPIT`                 | Set to `true` to send staff invitation notifications to local Mailpit             |
+| `MEDSCRIBE_DEMO_PASSWORD`              | Shell-only password for fresh local demo accounts and screenshot capture          |
 | `MEDSCRIBE_LOCAL_DEMO`                 | Explicit shell opt-in for disposable account seeding and screenshot capture       |
 
 Use Node 24 and pnpm 11.25.0. Apply migrations before starting the app. The Next.js app uses the publishable key and the signed-in user's session; database policies and narrowly scoped procedures enforce tenant, branch, patient and MFA authorization. The local seed script reads the local administrative credential in memory. Keep administrative keys out of `.env.local` for the Next.js app.
@@ -104,3 +105,7 @@ Open `/product-tour` for the public synthetic journey and `/clinical-intelligenc
 In a synthetic encounter, save a SOAP draft, register an exact excerpt under **Clinical claims**, then record a manual decision and source. A supported claim requires an accessible citation. Edits require a fresh review before submitting the draft. To record a correction, update the SOAP text first and use the exact saved replacement. Clinical approval and release remain separate steps.
 
 The synthetic visit preparation interview branches on prior answers, retains versioned history and supports an audited clinician override. Interview questions are examples for testing the workflow. Consultation language is recorded separately from the original text. Structured transcript and entity contracts are available for later integration.
+
+### Hosted deployment status
+
+A public HTTPS deployment is pending provider access. The local application uses Next.js with Supabase PostgreSQL, Auth, private Storage and RLS. The public product tour uses synthetic fixtures. See the [hosted release requirements](docs/deployment/RELEASE_SETUP.md#hosted-academic-showcase) for the staged marketing preview and authenticated environment.

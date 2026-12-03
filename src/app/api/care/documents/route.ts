@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { siteUrl } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
 
 const maxBytes = 8 * 1024 * 1024;
@@ -17,7 +18,7 @@ async function authorize() {
 }
 
 export async function POST(request: Request) {
-  if (request.headers.get("origin") !== new URL(request.url).origin)
+  if (request.headers.get("origin") !== siteUrl.origin)
     return new Response(null, { status: 403 });
   const client = await authorize();
   if (!client) return new Response(null, { status: 401 });
