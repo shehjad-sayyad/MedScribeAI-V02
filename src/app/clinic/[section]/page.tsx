@@ -189,7 +189,7 @@ export default async function Page({
 
   return (
     <div className="wrap grid gap-8 py-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
-      <aside className="space-y-4">
+      <aside className="brand-panel self-start space-y-4 p-4">
         <Brand size="small" />
         <Link href="/workspace" className="text-sm text-primary underline">
           Account workspace
@@ -228,8 +228,8 @@ export default async function Page({
         </nav>
       </aside>
       <section className="min-w-0 space-y-5">
-        <header>
-          <p className="text-sm text-muted-foreground">
+        <header className="brand-night rounded-2xl p-5 sm:p-7">
+          <p className="text-sm text-slate-200">
             {profile.data.clinic_brand || profile.data.name}
           </p>
           <h1 className="text-3xl font-bold">{sections[section]}</h1>

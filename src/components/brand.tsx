@@ -30,7 +30,9 @@ export function Brand({
       {!compact && (
         <span>
           MedScribe
-          <span className={mode === "dark" ? "text-cyan-300" : "text-primary"}>
+          <span
+            className={mode === "dark" ? "text-emerald-200" : "text-primary"}
+          >
             AI
           </span>
         </span>

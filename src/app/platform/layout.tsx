@@ -24,16 +24,16 @@ export default async function Layout({ children }: { children: ReactNode }) {
   await requirePlatform();
   return (
     <div className="wrap grid min-h-[62vh] gap-8 py-8 sm:grid-cols-[11rem_minmax(0,1fr)] sm:py-12">
-      <aside className="border-b border-border pb-4 sm:border-r sm:border-b-0 sm:pr-3">
+      <aside className="brand-panel self-start space-y-4 p-4">
         <Brand size="small" />
         <p className="font-semibold">Platform</p>
         <nav
           aria-label="Platform navigation"
-          className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm sm:flex-col"
+          className="flex flex-wrap gap-1 text-sm sm:flex-col"
         >
           {links.map(([href, label]) => (
             <Link
-              className="block text-primary hover:underline"
+              className="block rounded-md px-3 py-2 font-medium text-primary hover:bg-emerald-50"
               href={href}
               key={href}
             >

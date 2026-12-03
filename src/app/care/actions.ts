@@ -20,6 +20,7 @@ export async function saveCare(form: FormData) {
       "intake",
       "record",
       "advance",
+      "evidence",
     ])
     .parse(form.get("action"));
   const id = (key: string) => uuid.parse(form.get(key));
@@ -133,6 +134,39 @@ export async function saveCare(form: FormData) {
               instructions: text(`instructions-${index}`, 1000),
             })).filter((item) => Object.values(item).some(Boolean)),
           });
+        case "evidence":
+          return client.rpc("care_review_evidence", {
+            record: id("record"),
+            expected_revision: z.coerce
+              .number()
+              .int()
+              .positive()
+              .parse(form.get("revision")),
+            soap_section: z
+              .enum(["subjective", "objective", "assessment", "plan"])
+              .parse(form.get("section")),
+            source: z
+              .enum([
+                "complaint",
+                "symptoms",
+                "history",
+                "allergies",
+                "medications",
+                "transcript",
+                "none",
+              ])
+              .parse(form.get("source")),
+            state: z
+              .enum([
+                "supported",
+                "unsupported",
+                "contradictory",
+                "uncertain",
+                "not_yet_verified",
+              ])
+              .parse(form.get("decision")),
+            note: text("explanation", 1000),
+          });
         case "advance":
           return client.rpc("care_advance_record_revision", {
             record_id: id("record"),
@@ -160,9 +194,11 @@ export async function saveCare(form: FormData) {
       : code === "23505"
         ? "conflict"
         : code === "23514"
-          ? action === "record" || action === "advance"
-            ? "clinical"
-            : "unavailable"
+          ? action === "evidence"
+            ? "evidence"
+            : action === "record" || action === "advance"
+              ? "clinical"
+              : "unavailable"
           : code
             ? "failed"
             : "saved",

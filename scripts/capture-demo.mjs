@@ -110,6 +110,12 @@ try {
         const views = {
           public: [
             ["login", "/login", "Sign in"],
+            [
+              "clinical-intelligence",
+              "/clinical-intelligence",
+              "Clinical intelligence",
+            ],
+            ["product-tour", "/product-tour", "Product walkthrough"],
             ["registration", "/register", "Create a patient account"],
           ],
           platform: [

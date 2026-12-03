@@ -1,3 +1,4 @@
+import { AppointmentCalendar } from "./appointment-calendar";
 import { DraftGuard } from "./draft-guard";
 import {
   patientCopy,
@@ -93,6 +94,9 @@ export type CareQuery = {
   page?: string;
   visitPage?: string;
   clinician?: string;
+  day?: string;
+  view?: string;
+  status?: string;
 };
 
 const roleByRoute = { reception: "RECEPTIONIST", doctor: "DOCTOR" };
@@ -102,7 +106,7 @@ const title = {
   doctor: "Clinical workstation",
 };
 const textBox = "mt-1 w-full rounded border border-border bg-white p-2";
-const panel = "space-y-3 rounded-xl border border-border bg-white p-4 sm:p-5";
+const panel = "brand-panel space-y-3 p-4 sm:p-5";
 const words = (value: string) => value.replaceAll("_", " ");
 const labels = {
   waiting: "Check in",
@@ -116,6 +120,8 @@ const labels = {
   released: "Release to patient",
 };
 const resultMessages = {
+  evidence:
+    "Select a saved SOAP section and an available source. Supported reviews require evidence.",
   clinical:
     "Check required SOAP fields and medication details. Every medication must be unique within this prescription.",
   stale:
@@ -478,16 +484,32 @@ export function RecordView({ record }: { record: RecordRow }) {
   );
 }
 
+type EvidenceReview = {
+  id: string;
+  revision: number;
+  section: string;
+  reviewed_text: string;
+  source_field: string;
+  source_text: string | null;
+  decision: string;
+  explanation: string;
+  reviewed_at: string;
+};
+
 function DoctorRecord({
   location,
   visit,
   record,
   history,
+  intake,
+  evidence,
 }: {
   location: Context;
   visit: Visit;
   record?: RecordRow;
   history: RecordRow[];
+  intake: Intake | null;
+  evidence: EvidenceReview[];
 }) {
   const next =
     record?.status === "draft"
@@ -513,6 +535,106 @@ function DoctorRecord({
             Open printable record
           </Link>
         </div>
+      )}
+      {record && (
+        <section className="space-y-3 rounded-lg border border-border bg-background p-4">
+          <h3 className="font-semibold">Manual evidence review</h3>
+          <p className="text-sm text-muted-foreground">
+            Review a saved SOAP section against the original visit material.
+            Reviews belong to the saved revision.
+          </p>
+          {!intake && !record.transcript && (
+            <p className="text-sm">Visit intake and transcript are missing.</p>
+          )}
+          {(record.status === "draft" || record.status === "in_review") && (
+            <Form
+              route="doctor"
+              action="evidence"
+              location={location}
+              visit={visit.id}
+              label="Save evidence review"
+            >
+              <input type="hidden" name="record" value={record.id} />
+              <input type="hidden" name="revision" value={record.revision} />
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Select
+                  name="section"
+                  label="SOAP section"
+                  options={soap
+                    .filter(([key]) => record[key].trim())
+                    .map(([id, name]) => ({ id, name }))}
+                />
+                <Select
+                  name="source"
+                  label="Evidence source"
+                  options={[
+                    { id: "none", name: "No source available" },
+                    ...(
+                      [
+                        "complaint",
+                        "symptoms",
+                        "history",
+                        "allergies",
+                        "medications",
+                      ] as const
+                    )
+                      .filter((key) => intake?.[key]?.trim())
+                      .map((id) => ({ id, name: `Intake · ${id}` })),
+                    ...(record.transcript?.trim()
+                      ? [{ id: "transcript", name: "Manual transcript" }]
+                      : []),
+                  ]}
+                />
+                <Select
+                  name="decision"
+                  label="Review decision"
+                  options={[
+                    "supported",
+                    "unsupported",
+                    "contradictory",
+                    "uncertain",
+                    "not_yet_verified",
+                  ].map((id) => ({ id, name: words(id) }))}
+                />
+              </div>
+              <TextArea name="explanation" label="Review notes" max={1000} />
+            </Form>
+          )}
+          {evidence.length > 0 && (
+            <ul className="divide-y divide-border">
+              {evidence.map((item) => (
+                <li key={item.id} className="py-2 text-sm">
+                  <details>
+                    <summary className="cursor-pointer capitalize">
+                      {item.section} · {words(item.decision)} ·{" "}
+                      {item.revision === record.revision
+                        ? "current revision"
+                        : `revision ${item.revision}`}
+                    </summary>
+                    <p className="mt-2 text-muted-foreground">
+                      <time dateTime={item.reviewed_at}>
+                        {item.reviewed_at.slice(0, 10)}
+                      </time>
+                    </p>
+                    <p className="mt-2 whitespace-pre-wrap break-words">
+                      {item.reviewed_text}
+                    </p>
+                    {item.source_text && (
+                      <blockquote className="mt-2 whitespace-pre-wrap break-words border-l-2 border-primary pl-3">
+                        {item.source_field}: {item.source_text}
+                      </blockquote>
+                    )}
+                    {item.explanation && (
+                      <p className="mt-2 whitespace-pre-wrap break-words">
+                        {item.explanation}
+                      </p>
+                    )}
+                  </details>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
       {next && record && (
         <Form
@@ -902,6 +1024,20 @@ export async function CareWorkspace({
     throw new Error("Visit documentation could not be loaded");
   const intake = intakeResponse?.data as Intake | null;
   const history = (recordResponse?.data ?? []) as RecordRow[];
+  const evidenceResponse =
+    route === "doctor" && history[0]
+      ? await client
+          .from("care_evidence_reviews")
+          .select(
+            "id,revision,section,reviewed_text,source_field,source_text,decision,explanation,reviewed_at",
+          )
+          .eq("record_id", history[0].id)
+          .order("reviewed_at", { ascending: false })
+          .limit(15)
+      : null;
+  if (evidenceResponse?.error)
+    throw new Error("Evidence review history could not be loaded");
+
   const templateResult =
     route === "doctor" && selected
       ? await client
@@ -972,21 +1108,24 @@ export async function CareWorkspace({
 
   return (
     <div className="wrap space-y-6 py-8">
-      <header className="space-y-3 rounded-xl border border-border bg-white p-5 print:hidden">
+      <header className="brand-night space-y-5 rounded-2xl p-5 sm:p-7 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Brand size="small" />
+          <Brand size="small" mode="dark" />
           <Link
             href="/workspace/notifications"
-            className="text-sm text-primary underline"
+            className="text-sm text-emerald-200 underline"
           >
             Notifications
           </Link>
-          <Link href="/workspace" className="text-sm text-primary underline">
+          <Link
+            href="/workspace"
+            className="text-sm text-emerald-200 underline"
+          >
             Account workspace
           </Link>
         </div>
         <div>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-slate-200">
             {location.clinic} · {location.branch} · {location.timezone}
           </p>
           <h1 className="text-3xl font-bold">
@@ -1002,7 +1141,7 @@ export async function CareWorkspace({
                 aria-current={
                   item.branch_id === location.branch_id ? "page" : undefined
                 }
-                className="rounded border border-border px-2 py-1 text-sm text-primary"
+                className="rounded border border-border px-2 py-1 text-sm text-emerald-200"
               >
                 {item.clinic} · {item.branch}
               </Link>
@@ -1010,6 +1149,20 @@ export async function CareWorkspace({
           </nav>
         )}
       </header>
+      {route === "reception" && (
+        <AppointmentCalendar
+          client={client}
+          organization={location.organization_id}
+          branch={location.branch_id}
+          timezone={location.timezone}
+          day={query.day}
+          view={query.view}
+          clinician={clinician}
+          status={query.status}
+          doctors={doctors}
+          slots={slots}
+        />
+      )}
       {route === "patient" && (
         <form
           action={selectPatientLanguage}
@@ -1103,7 +1256,7 @@ export async function CareWorkspace({
               )}
             </nav>
           </section>
-          <section className={panel}>
+          <section id="booking" className={panel}>
             <h2 className="text-lg font-semibold">Book or reschedule</h2>
             {!slots.length ? (
               <p className="text-sm">
@@ -1357,6 +1510,8 @@ export async function CareWorkspace({
               visit={selected}
               record={history[0]}
               history={history}
+              intake={intake}
+              evidence={(evidenceResponse?.data ?? []) as EvidenceReview[]}
             />
           )}
         </div>

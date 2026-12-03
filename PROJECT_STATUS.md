@@ -63,3 +63,5 @@ Remaining release work includes production privacy and clinical validation, glob
 
 - Verified the clean local and GitHub release baseline at 26f802279e8a57784f80b4e55ab508b52f5c03ff and branched for the enterprise work.
 - Recorded remaining work and competitor references. The Cloud network returned 403 for the 14 official competitor websites.
+- Implemented the teal and ivory design treatment, revised homepage and authentication panels, synthetic product tour, and clinical intelligence overview.
+- Added a branch calendar and revision-linked manual evidence review. Verified lint, TypeScript, the production build, 6 unit tests, and 137 database assertions. See the [USP implementation matrix](docs/product/USP_IMPLEMENTATION_MATRIX.md) for current limits.

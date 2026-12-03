@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(52);
+select plan(59);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
@@ -49,6 +49,10 @@ select lives_ok($$select care_save_record_revision(current_setting('care_test.vi
 select is((select jsonb_array_length(medications) from care_records),2,'both medication rows are persisted');
 select throws_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,0,'stale','','','','','[]')$$,'40001','The record has changed. Review the latest draft before saving.','stale save cannot overwrite a draft');
 select throws_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'','','','','','[{"medication":"TEST"},{"medication":"test"}]')$$,'23514','Duplicate medication entry','duplicate medication is denied');
+select lives_ok($$select care_review_evidence(current_setting('care_test.record')::uuid,(select revision from care_records),'subjective','complaint','supported','Synthetic review')$$,'assigned clinician can verify against real intake');
+select is((select source_text from care_evidence_reviews),'Synthetic complaint','review captures actual immutable source text');
+select throws_ok($$select care_review_evidence(current_setting('care_test.record')::uuid,0,'subjective','complaint','supported','stale')$$,'40001','The record has changed. Review the latest draft before saving.','stale evidence review is denied');
+select throws_ok($$select care_review_evidence(current_setting('care_test.record')::uuid,(select revision from care_records),'subjective','none','supported','missing')$$,'23514','Select available evidence for this review','supported review requires a source');
 select lives_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'doctor submits the note for review');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
 select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'approved')$$,'42501',null,'reception cannot approve clinical records');
@@ -57,6 +61,7 @@ select lives_ok($$select care_advance_record_revision(current_setting('care_test
 select lives_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'released')$$,'assigned doctor releases approved note');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
 select ok(care_printable_release(current_setting('care_test.record')::uuid) is not null,'patient can print own release');
+select is((select count(*) from care_evidence_reviews),0::bigint,'patient cannot read internal evidence history');
 select ok(not (care_printable_release(current_setting('care_test.record')::uuid) ? 'transcript'),'print projection excludes internal transcript');
 select is((select count(*) from care_released_records()),1::bigint,'linked patient sees the released note');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000004';
@@ -108,5 +113,9 @@ select is((select amount_minor from clinic_outstanding_balances('c2000000-0000-4
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000004';
 select throws_ok($$select care_book_visit(current_setting('care_test.patient')::uuid,current_setting('care_test.slot')::uuid,null)$$,
  '23514','The branch is closed for this appointment','closed branch cannot accept new bookings');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
+select is((select count(*) from care_calendar_closure_days('c2000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000001',current_date-1,current_date+28)),1::bigint,'reception sees scoped closure dates');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000004';
+select is((select count(*) from care_calendar_closure_days('c2000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000001',current_date-1,current_date+28)),0::bigint,'patient cannot access reception calendar closures');
 select * from finish();
 rollback;

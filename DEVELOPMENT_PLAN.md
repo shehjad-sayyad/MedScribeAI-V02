@@ -15,3 +15,7 @@
 | 10. Release preparation        | Security and workflow tests, responsive checks, CI and deployment guide                                             |
 
 Acceptance requires tested tenant isolation and working end-to-end clinic workflows without AI or paid infrastructure.
+
+## Enterprise capability order
+
+Implement the four priority-zero capabilities before expanding the four priority-one workflows. Track individual manual workflows, their authorization tests, and model dependencies in the [USP implementation matrix](docs/product/USP_IMPLEMENTATION_MATRIX.md).

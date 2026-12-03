@@ -50,6 +50,8 @@ test("all specified public routes respond successfully", async ({
     "/",
     "/product",
     "/features",
+    "/clinical-intelligence",
+    "/product-tour",
     "/solutions",
     "/solutions/clinics",
     "/solutions/doctors",
@@ -74,4 +76,34 @@ test("all specified public routes respond successfully", async ({
     const response = await request.get(route);
     expect(response.status(), route).toBe(200);
   }
+});
+
+test("synthetic tour supports keyboard navigation and restart with reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/product-tour");
+  await expect(
+    page.getByRole("heading", { name: "Patient registration" }),
+  ).toBeVisible();
+  const next = page.getByRole("button", { name: "Next step" });
+  await next.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Appointment booking" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Patient record release", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Patient record release" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Restart tour" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Patient registration" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
 });

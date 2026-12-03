@@ -346,6 +346,22 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       }
 
       await desk.reload();
+      const calendar = desk.getByRole("region", {
+        name: "Appointment calendar",
+      });
+      await expect(calendar).toBeVisible();
+      await calendar.getByRole("link", { name: "Today", exact: true }).click();
+      await calendar.getByRole("link", { name: "Month", exact: true }).click();
+      await expect(
+        calendar.getByRole("link", { name: "Month", exact: true }),
+      ).toHaveAttribute("aria-current", "page");
+      await calendar.getByLabel("Appointment status").selectOption("booked");
+      await calendar
+        .getByRole("button", { name: "Apply calendar filters" })
+        .click();
+      await expect(
+        calendar.getByText(patientName, { exact: false }),
+      ).toBeVisible();
       await desk.getByRole("button", { name: "Check in", exact: true }).click();
       await expect(
         desk.getByRole("button", { name: "Call patient" }),
@@ -406,6 +422,15 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
             .fill("Synthetic fixture");
       }
       await doctor.getByRole("button", { name: "Save draft" }).click();
+      await doctor.getByLabel("SOAP section").selectOption("subjective");
+      await doctor.getByLabel("Evidence source").selectOption("complaint");
+      await doctor.getByLabel("Review decision").selectOption("supported");
+      await doctor
+        .getByRole("button", { name: "Save evidence review" })
+        .click();
+      await expect(
+        doctor.getByText("subjective · supported · current revision"),
+      ).toBeVisible();
       await doctor.getByRole("button", { name: "Submit for review" }).click();
       await doctor.getByRole("button", { name: "Approve record" }).click();
       await doctor.getByRole("button", { name: "Release to patient" }).click();

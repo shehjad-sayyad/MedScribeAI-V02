@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { clinicalIntelligence } from "@/lib/clinical-intelligence";
 import {
   ArrowRight,
   CalendarDays,
@@ -31,22 +32,22 @@ const capabilities = [
 
 function WorkflowPreview() {
   return (
-    <figure className="overflow-hidden rounded-xl border border-[#d6e3f3] bg-white shadow-[0_20px_60px_-30px_#456791]">
+    <figure className="text-foreground overflow-hidden rounded-xl border border-border bg-white shadow-[0_20px_60px_-30px_#142e35]">
       <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3">
         <span className="flex items-center gap-2 text-xs font-semibold">
           <HeartPulse size={17} className="text-primary" /> Northpoint Demo
           Clinic
         </span>
-        <span className="rounded bg-[#edf4ff] px-2 py-1 text-[10px] font-semibold text-[#174998]">
+        <span className="rounded bg-[#dceee8] px-2 py-1 text-[10px] font-semibold text-[#105451]">
           Synthetic preview
         </span>
       </div>
       <div className="grid sm:grid-cols-[135px_1fr]">
         <div
-          className="hidden space-y-4 border-r border-border bg-[#f8fafc] px-3 py-5 text-xs text-muted-foreground sm:block"
+          className="hidden space-y-4 border-r border-border bg-[#eef3ef] px-3 py-5 text-xs text-muted-foreground sm:block"
           aria-hidden="true"
         >
-          <div className="flex items-center gap-2 rounded bg-[#e6effd] px-2 py-2 font-semibold text-[#174998]">
+          <div className="flex items-center gap-2 rounded bg-[#dceee8] px-2 py-2 font-semibold text-[#105451]">
             <LayoutDashboard size={14} /> Overview
           </div>
           <div className="flex items-center gap-2 px-2">
@@ -82,7 +83,7 @@ function WorkflowPreview() {
             ))}
           </div>
           <div className="mt-5 overflow-hidden rounded-lg border border-border">
-            <div className="bg-[#f8fafc] px-3 py-2 text-xs font-semibold">
+            <div className="bg-[#eef3ef] px-3 py-2 text-xs font-semibold">
               Visit queue
             </div>
             {[
@@ -96,7 +97,7 @@ function WorkflowPreview() {
               >
                 <span className="text-muted-foreground">{time}</span>
                 <span className="font-medium">{patient}</span>
-                <span className="rounded-full bg-[#edf4ff] px-2 py-1 text-[10px] text-[#174998]">
+                <span className="rounded-full bg-[#dceee8] px-2 py-1 text-[10px] text-[#105451]">
                   {status}
                 </span>
               </div>
@@ -114,18 +115,18 @@ function WorkflowPreview() {
 export default function Home() {
   return (
     <>
-      <section className="border-b border-border bg-[#eff5fc]">
-        <div className="wrap grid items-center gap-10 py-14 lg:grid-cols-[0.94fr_1.06fr] lg:gap-14 lg:py-22">
+      <section className="brand-night border-b border-border">
+        <div className="wrap grid items-center gap-10 py-16 lg:grid-cols-[0.94fr_1.06fr] lg:gap-14 lg:py-28">
           <div>
-            <p className="mb-5 flex items-center gap-2 text-sm font-semibold text-[#174998]">
-              <span className="h-2 w-2 rounded-full bg-[#0891b2]" /> Healthcare
-              coordination platform
+            <p className="mb-5 flex items-center gap-2 text-sm font-semibold text-emerald-200">
+              <span className="h-2 w-2 rounded-full bg-emerald-200" />{" "}
+              Healthcare coordination platform
             </p>
             <h1 className="max-w-xl text-4xl leading-[1.1] font-bold tracking-[-0.045em] sm:text-5xl lg:text-[3.55rem]">
               One workspace for the{" "}
-              <span className="text-primary">whole patient visit.</span>
+              <span className="text-emerald-200">whole patient visit.</span>
             </h1>
-            <p className="mt-5 max-w-lg text-base leading-7 text-muted-foreground">
+            <p className="mt-5 max-w-lg text-base leading-7 text-slate-200">
               Explore a clinician-led workflow that connects scheduling, patient
               intake and documentation. MedScribeAI is an academic prototype
               built for synthetic data.
@@ -146,16 +147,41 @@ export default function Home() {
       </section>
       <section className="wrap py-14 sm:py-18">
         <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Clinical intelligence
+        </h2>
+        <p className="mt-3 text-muted-foreground">
+          Explore the manual workflows available today and the planned
+          intelligence capabilities.
+        </p>
+        <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+          {clinicalIntelligence.slice(0, 4).map(({ slug, title }) => (
+            <li key={slug}>
+              <Link
+                href={`/clinical-intelligence#${slug}`}
+                className="brand-panel flex h-full items-center justify-between gap-3 p-4 font-semibold hover:text-primary"
+              >
+                {title}
+                <ArrowRight className="shrink-0" size={17} aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <Link
+          href="/product-tour"
+          className="mt-5 inline-flex font-semibold text-primary underline"
+        >
+          Try the product walkthrough
+        </Link>
+      </section>
+      <section className="wrap py-14 sm:py-18">
+        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
           Built around the patient visit
         </h2>
         <div className="mt-7 grid gap-4 md:grid-cols-3">
           {capabilities.map(({ icon: Icon, title, text }) => (
-            <article
-              key={title}
-              className="rounded-xl border border-border bg-white p-6"
-            >
+            <article key={title} className="brand-panel p-6">
               <Icon className="text-primary" size={23} />
-              <h3 className="mt-4 font-bold">{title}</h3>
+              <h3 className="mt-4 text-lg font-bold tracking-tight">{title}</h3>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 {text}
               </p>
@@ -198,6 +224,38 @@ export default function Home() {
             </Link>
           </div>
         </div>
+      </section>
+      <section className="wrap py-14 sm:py-18">
+        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          From booking to a released record
+        </h2>
+        <ol className="mt-8 grid gap-6 md:grid-cols-4">
+          {[
+            [
+              "Book and check in",
+              "Reception schedules the visit and manages the branch queue.",
+            ],
+            [
+              "Complete intake",
+              "Patients share visit information through their portal.",
+            ],
+            [
+              "Document the consultation",
+              "Doctors write SOAP notes and prescriptions in their workstation.",
+            ],
+            [
+              "Approve and release",
+              "An authorized clinician decides what becomes available to the patient.",
+            ],
+          ].map(([title, detail]) => (
+            <li key={title} className="border-t-2 border-primary pt-4">
+              <h3 className="font-semibold">{title}</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                {detail}
+              </p>
+            </li>
+          ))}
+        </ol>
       </section>
       <section className="wrap py-14">
         <h2 className="text-2xl font-bold tracking-tight">

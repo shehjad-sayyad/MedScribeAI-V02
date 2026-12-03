@@ -35,3 +35,5 @@ The latest workspace coverage and remaining items are tracked in [PROJECT_STATUS
 | Production identity recovery and payments | DEFERRED_EXTERNAL_SERVICE |
 | Validated interoperability | REQUIRES_CLINICAL_VALIDATION |
 | External model integration | DEFERRED_AI |
+
+The enterprise milestone adds a scoped calendar with booked visits, open slots and closures. Department and appointment-type filters, drag-and-drop rescheduling and separate unavailability rules remain open. The [USP matrix](product/USP_IMPLEMENTATION_MATRIX.md) identifies the implemented scope and remaining work for each priority.

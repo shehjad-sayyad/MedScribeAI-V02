@@ -14,3 +14,5 @@
 - Connect synthetic receptionist scheduling, patient intake, doctor SOAP review, private documents, release, notifications and role-scoped activity metrics.
 
 - Add clinical revision checks, patient-only printing, audited session controls, branch closures, inquiry triage, aggregate report downloads, and appointment notification preferences.
+
+- Add the teal and ivory design treatment, updated authentication panels, public product tour, clinical intelligence overview, reception calendar, and revision-linked manual evidence review.

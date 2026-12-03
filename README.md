@@ -94,3 +94,7 @@ MedScribeAI connects synthetic clinic onboarding, registration, appointment mana
 - Known gaps include continuous clinical autosave, independent clinical review and identity recovery operators, complete localization, verified interoperability export, and production deployment validation.
 
 [Windows, Linux/macOS, backup, restoration and future deployment](docs/deployment/RELEASE_SETUP.md) · [Feature audit](docs/FINAL_FEATURE_AUDIT.md) · [Security notes](docs/security/RELEASE_SECURITY.md) · [Performance](docs/design/PERFORMANCE.md) · [FHIR mapping design](docs/api/FHIR_R4_MAPPING.md) · [AI handoff](docs/ai/MODEL_HANDOFF.md)
+
+### Enterprise branch
+
+Open `/product-tour` for the public synthetic journey and `/clinical-intelligence` for the eight capability areas. Reception has a branch calendar. Assigned clinicians can record manual evidence decisions against saved SOAP sections and visit intake or a transcript. See the [implementation matrix](docs/product/USP_IMPLEMENTATION_MATRIX.md) for limits and model dependencies.
