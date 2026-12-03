@@ -49,3 +49,7 @@ Remaining release work includes production privacy and clinical validation, glob
 - **Final checks** — Lint, TypeScript, production build, 6 unit tests, 120 pgTAP assertions, and all 8 Chromium tests passed. The screenshot run also checked additional admin and patient route headings and captured 18 images across six pages and three widths.
 - **Performance** — Before/after dashboard navigation samples are in the performance report. Laboratory timings varied. Audit reads are skipped on clinic pages that do not use them.
 - **Limits** — Prototype-only. Identity transfer requires both verified accounts, clinical templates carry guidance, and the ledger records manual settlement. The AI health route remains disabled.
+
+## Final application continuation
+
+- Baseline b8480c12bb6668d0f5328bab4cf5bb1181390615 verified on GitHub. See the [release gap inventory](docs/FINAL_FEATURE_AUDIT.md).
