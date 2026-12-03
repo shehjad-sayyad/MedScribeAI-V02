@@ -40,3 +40,15 @@ Compared the exact b8480c12 baseline with the release production build using the
 | Reception | 232 → 366 | 317 → 298 | 348 → 245 |
 | Doctor | 394 → 295 | 276 → 278 | 248 → 249 |
 | Patient | 231 → 277 | 240 → 231 | 222 → 214 |
+
+## Enterprise marketing checkpoint
+
+Local production build, Lighthouse 13.6, Chromium headless with simulated mobile throttling. The three routes ran sequentially after the browser suite and screenshots had finished. Scores are laboratory measurements, and this run did not include the previous release under the same conditions.
+
+| Route | Performance | Accessibility | LCP | CLS | Total blocking time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Homepage | 86 | 100 | 767 ms | 0.012 | 542 ms |
+| Clinical intelligence | 99 | 100 | 765 ms | 0.012 | 112 ms |
+| Product tour | 99 | 100 | 765 ms | 0.012 | 111 ms |
+
+An earlier homepage run while other browser work was active scored 71 for performance. The homepage remains a performance follow-up. Authenticated before-and-after timings and field INP were not measured in this checkpoint.
