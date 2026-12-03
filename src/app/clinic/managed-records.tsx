@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,7 @@ async function saveManagedRecord(form: FormData) {
           body: z.string().trim().min(2).max(3000).parse(form.get("guidance")),
           enabled: form.get("active") === "on",
         })
-      : await client.rpc("save_clinic_billing", {
+      : await client.rpc("save_clinic_billing_detail", {
           target,
           bill: record,
           label,
@@ -39,6 +40,10 @@ async function saveManagedRecord(form: FormData) {
             .enum(["INR", "USD", "EUR", "GBP"])
             .parse(form.get("currency")),
           state: z.enum(["open", "settled", "void"]).parse(form.get("status")),
+          description: z
+            .string()
+            .max(500)
+            .parse(form.get("description") ?? ""),
         });
   redirect(
     `/clinic/${section}?organization=${target}&result=${result.error ? "failed" : "saved"}`,
@@ -51,6 +56,7 @@ type ManagedRow = {
   guidance?: string;
   active?: boolean;
   reference?: string;
+  service_description?: string;
   amount_minor?: number;
   currency?: string;
   status?: string;
@@ -72,13 +78,20 @@ export async function ManagedRecords({
     .select(
       section === "templates"
         ? "id,name,guidance,active"
-        : "id,reference,amount_minor,currency,status",
+        : "id,reference,amount_minor,currency,status,service_description",
     )
     .eq("organization_id", organization)
     .order(section === "templates" ? "name" : "reference")
     .limit(100);
   if (result.error) throw new Error("Clinic records could not be loaded");
   const records = (result.data ?? []) as unknown as ManagedRow[];
+  const balances =
+    section === "billing"
+      ? await client.rpc("clinic_outstanding_balances", {
+          target: organization,
+        })
+      : null;
+  if (balances?.error) throw new Error("Balances could not be loaded");
   return (
     <div className="space-y-4">
       {section === "billing" && (
@@ -86,6 +99,27 @@ export async function ManagedRecords({
           Manual ledger for synthetic billing references. Settled and void
           records are read-only.
         </p>
+      )}
+      {balances && (
+        <div className="rounded-xl border border-border bg-white p-4">
+          <h2 className="font-semibold">Outstanding balances</h2>
+          {balances.data?.length ? (
+            <ul className="text-sm">
+              {balances.data.map(
+                (balance: { currency: string; amount_minor: number }) => (
+                  <li key={balance.currency}>
+                    {new Intl.NumberFormat("en", {
+                      style: "currency",
+                      currency: balance.currency,
+                    }).format(balance.amount_minor / 100)}
+                  </li>
+                ),
+              )}
+            </ul>
+          ) : (
+            <p className="text-sm">No open balances.</p>
+          )}
+        </div>
       )}
       {[null, ...records].map((row) => (
         <form
@@ -98,6 +132,14 @@ export async function ManagedRecords({
               row?.reference ||
               (section === "templates" ? "New template" : "New billing record")}
           </h2>
+          {section === "billing" && row && (
+            <Link
+              className="inline-block text-sm text-primary underline"
+              href={`/clinic/invoice/${row.id}`}
+            >
+              Print billing record
+            </Link>
+          )}
           <input type="hidden" name="organization" value={organization} />
           <input type="hidden" name="section" value={section} />
           <input type="hidden" name="record" value={row?.id ?? ""} />
@@ -143,6 +185,15 @@ export async function ManagedRecords({
                 </>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-3">
+                  <label className="text-sm sm:col-span-3">
+                    Service description
+                    <input
+                      className="field mt-1"
+                      name="description"
+                      maxLength={500}
+                      defaultValue={row?.service_description}
+                    />
+                  </label>
                   <label className="text-sm">
                     Amount in minor units
                     <input

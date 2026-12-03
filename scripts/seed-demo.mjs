@@ -137,6 +137,30 @@ execFileSync(
       'de000000-0000-4000-8000-000000000003','waiting',now()
     from public.care_patients p where p.organization_id='de000000-0000-4000-8000-000000000001' and p.email='demo-patient@medscribe.example.test'
     on conflict (id) do nothing;
+  insert into public.clinic_departments(id,organization_id,branch_id,name)
+    values('de000000-0000-4000-8000-000000000006','de000000-0000-4000-8000-000000000001',
+    'de000000-0000-4000-8000-000000000002','Synthetic clinic operations') on conflict do nothing;
+  insert into public.care_slots(id,organization_id,branch_id,doctor_id,starts_at,ends_at)
+    values
+      ('de000000-0000-4000-8000-000000000007','de000000-0000-4000-8000-000000000001','de000000-0000-4000-8000-000000000002','${ids.doctor}',now()-interval '2 days',now()-interval '2 days'+interval '30 minutes'),
+      ('de000000-0000-4000-8000-000000000008','de000000-0000-4000-8000-000000000001','de000000-0000-4000-8000-000000000002','${ids.doctor}',date_trunc('hour',now())-interval '1 hour',date_trunc('hour',now())-interval '30 minutes')
+    on conflict(id) do nothing;
+  insert into public.care_appointments(id,organization_id,patient_id,slot_id,status,checked_in_at)
+    select v.visit,p.organization_id,p.id,v.slot,v.status,v.arrival from public.care_patients p cross join (values
+      ('de000000-0000-4000-8000-000000000009'::uuid,'de000000-0000-4000-8000-000000000007'::uuid,'completed',now()-interval '2 days'),
+      ('de000000-0000-4000-8000-000000000010'::uuid,'de000000-0000-4000-8000-000000000008'::uuid,'in_consultation',now()-interval '1 hour')
+    ) v(visit,slot,status,arrival)
+    where p.organization_id='de000000-0000-4000-8000-000000000001' and p.email='demo-patient@medscribe.example.test'
+    on conflict(id) do nothing;
+  insert into public.care_intake(visit_id,complaint,symptoms,duration,severity,medications,allergies,history)
+    values('de000000-0000-4000-8000-000000000010','Synthetic intake example','Synthetic symptoms for UI testing','Synthetic duration',2,'','','')
+    on conflict(visit_id) do nothing;
+  insert into public.care_records(visit_id,version,status,author_id,reviewer_id,approver_id,subjective,objective,assessment,plan,
+    transcript,medication,dosage,frequency,duration,instructions,approved_at,released_at)
+    values('de000000-0000-4000-8000-000000000009',1,'released','${ids.doctor}','${ids.doctor}','${ids.doctor}',
+      'Synthetic released example','Synthetic observation fixture','Synthetic assessment fixture','Synthetic plan fixture',
+      '','','','','','',now()-interval '2 days',now()-interval '2 days')
+    on conflict(visit_id,version) do nothing;
   commit;`,
     stdio: ["pipe", "ignore", "inherit"],
   },

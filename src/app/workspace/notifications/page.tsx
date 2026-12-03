@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
-import { markNotificationRead } from "./actions";
+import { markNotificationRead, saveNotificationPreferences } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -34,6 +34,12 @@ export default async function Notifications({
     .order("id")
     .range(offset, offset + 19);
   if (error) throw new Error("Notifications could not be loaded");
+  const preferences = await client
+    .from("care_notification_preferences")
+    .select("appointment_updates")
+    .maybeSingle();
+  if (preferences.error)
+    throw new Error("Notification preferences could not be loaded");
   return (
     <section className="wrap space-y-4 py-10">
       <Link href="/workspace" className="text-primary underline">
@@ -43,6 +49,26 @@ export default async function Notifications({
       {query.result === "failed" && (
         <p role="alert">The notification could not be updated.</p>
       )}
+      {query.result === "preferences" && (
+        <p role="status">Notification preferences saved.</p>
+      )}
+      <form
+        action={saveNotificationPreferences}
+        className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-white p-4"
+      >
+        <label className="text-sm">
+          <input
+            type="checkbox"
+            name="appointments"
+            defaultChecked={preferences.data?.appointment_updates ?? true}
+          />{" "}
+          Appointment notifications
+        </label>
+        <Button variant="outline">Save preferences</Button>
+        <p className="w-full text-sm text-muted-foreground">
+          Clinical release and invitation notices remain enabled.
+        </p>
+      </form>
       {!data.length ? (
         <p className="text-sm text-muted-foreground">No notifications.</p>
       ) : (

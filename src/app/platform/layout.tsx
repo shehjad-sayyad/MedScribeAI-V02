@@ -14,6 +14,7 @@ const links = [
   ["/platform/organizations", "Organizations"],
   ["/platform/plans", "Plans"],
   ["/platform/users", "Users"],
+  ["/platform/inquiries", "Inquiries"],
   ["/platform/billing", "Billing"],
   ["/platform/subscriptions", "Subscriptions"],
   ["/platform/audit", "Audit log"],

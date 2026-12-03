@@ -17,6 +17,20 @@ async function changeOperator(form: FormData) {
   redirect(`/platform/users?result=${result.error ? "failed" : "saved"}`);
 }
 
+async function changeAccountSession(form: FormData) {
+  "use server";
+  const client = await requirePlatform();
+  const account = z.uuid().parse(form.get("account"));
+  const operation = z
+    .enum(["suspend", "reactivate", "revoke"])
+    .parse(form.get("operation"));
+  const result = await client.rpc("platform_change_account_session", {
+    account,
+    operation,
+  });
+  redirect(`/platform/users?result=${result.error ? "failed" : "saved"}`);
+}
+
 export default async function Page({
   searchParams,
 }: {
@@ -47,6 +61,16 @@ export default async function Page({
     verified: boolean;
     operator: boolean;
   }[];
+  const { data: accountStatus, error: statusError } = await client.rpc(
+    "platform_account_status",
+    { account_ids: rows.map((row) => row.id) },
+  );
+  if (statusError) throw new Error("Account status could not be loaded");
+  const suspended = new Set(
+    (accountStatus ?? [])
+      .filter((row: { suspended: boolean }) => row.suspended)
+      .map((row: { id: string }) => row.id),
+  );
   return (
     <section className="space-y-4">
       <h1 className="text-3xl font-bold">Platform users</h1>
@@ -60,7 +84,7 @@ export default async function Page({
       {query.result && (
         <p role="status">
           {query.result === "saved"
-            ? "Platform permission saved."
+            ? "Platform account change saved."
             : "The change was denied or could not be saved."}
         </p>
       )}
@@ -75,29 +99,59 @@ export default async function Page({
               <p className="font-medium">{row.email}</p>
               <p className="text-sm text-muted-foreground">
                 {row.verified ? "Verified" : "Unverified"} ·{" "}
-                {row.operator ? "Platform operator" : "Standard account"}
+                {row.operator ? "Platform operator" : "Standard account"} ·{" "}
+                {suspended.has(row.id) ? "Suspended" : "Active"}
               </p>
             </div>
-            {row.verified && row.id !== caller.data.user?.id && (
+            {!row.operator && row.id !== caller.data.user?.id && (
               <details>
                 <summary className="cursor-pointer text-sm text-primary">
-                  {row.operator ? "Review removal" : "Review grant"}
+                  Account access
                 </summary>
-                <form action={changeOperator} className="mt-2">
+                <form
+                  action={changeAccountSession}
+                  className="mt-2 flex flex-wrap gap-2"
+                >
                   <input type="hidden" name="account" value={row.id} />
-                  <input
-                    type="hidden"
-                    name="enabled"
-                    value={String(!row.operator)}
-                  />
-                  <Button variant="outline">
-                    {row.operator
-                      ? "Remove platform access"
-                      : "Grant platform access"}
+                  <Button
+                    variant="outline"
+                    name="operation"
+                    value={suspended.has(row.id) ? "reactivate" : "suspend"}
+                  >
+                    {suspended.has(row.id)
+                      ? "Reactivate sign-in"
+                      : "Suspend sign-in and revoke sessions"}
                   </Button>
+                  {!suspended.has(row.id) && (
+                    <Button variant="outline" name="operation" value="revoke">
+                      Revoke all sessions
+                    </Button>
+                  )}
                 </form>
               </details>
             )}
+            {row.verified &&
+              !suspended.has(row.id) &&
+              row.id !== caller.data.user?.id && (
+                <details>
+                  <summary className="cursor-pointer text-sm text-primary">
+                    {row.operator ? "Review removal" : "Review grant"}
+                  </summary>
+                  <form action={changeOperator} className="mt-2">
+                    <input type="hidden" name="account" value={row.id} />
+                    <input
+                      type="hidden"
+                      name="enabled"
+                      value={String(!row.operator)}
+                    />
+                    <Button variant="outline">
+                      {row.operator
+                        ? "Remove platform access"
+                        : "Grant platform access"}
+                    </Button>
+                  </form>
+                </details>
+              )}
           </li>
         ))}
       </ul>

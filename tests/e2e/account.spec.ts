@@ -317,7 +317,8 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await doctor.getByRole("button", { name: "Add slot" }).click();
       await expect(doctor.getByText("Changes saved.")).toBeVisible();
 
-      await startAccount(patient, request, patientEmail, randomUUID());
+      const patientPassword = randomUUID();
+      await startAccount(patient, request, patientEmail, patientPassword);
       await patient.getByRole("link", { name: "Patient portal" }).click();
       await patient.locator('select[name="slot"]').selectOption({ index: 1 });
       await patient.getByRole("button", { name: "Book appointment" }).click();
@@ -394,6 +395,16 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         await doctor
           .getByLabel(field, { exact: true })
           .fill(`Synthetic ${field}`);
+      await doctor.getByText("Medication 2", { exact: true }).click();
+      for (const index of [0, 1]) {
+        await doctor
+          .locator(`[name="medication-${index}"]`)
+          .fill(`Synthetic medication ${index + 1}`);
+        for (const field of ["dosage", "frequency", "duration"])
+          await doctor
+            .locator(`[name="${field}-${index}"]`)
+            .fill("Synthetic fixture");
+      }
       await doctor.getByRole("button", { name: "Save draft" }).click();
       await doctor.getByRole("button", { name: "Submit for review" }).click();
       await doctor.getByRole("button", { name: "Approve record" }).click();
@@ -416,16 +427,118 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await expect(
         patient.getByText("Synthetic Assessment", { exact: true }),
       ).toBeVisible();
-      await patient.getByRole("link", { name: "Notifications" }).click();
+      await expect(
+        patient.getByText("Synthetic medication 2", { exact: true }),
+      ).toBeVisible();
+      await patient
+        .getByRole("link", { name: "Print released record" })
+        .click();
+      await expect(
+        patient.getByRole("heading", { name: "Released medical record" }),
+      ).toBeVisible();
+      await patient.goto("/workspace/notifications");
       const release = patient
         .getByRole("listitem")
         .filter({ hasText: "Medical record released" });
       await release.getByRole("button", { name: "Mark as read" }).click();
       await expect(release.getByText(/· Read$/)).toBeVisible();
+      await page.getByRole("link", { name: "Billing", exact: true }).click();
+      await page
+        .getByLabel("Name or reference")
+        .fill("Synthetic visit invoice");
+      await page
+        .getByLabel("Service description")
+        .fill("Synthetic visit service");
+      await page.getByLabel("Amount in minor units").fill("1500");
+      await page.getByRole("button", { name: "Save billing record" }).click();
+      await expect(
+        page.getByRole("heading", { name: "Synthetic visit invoice" }),
+      ).toBeVisible();
+      const invoice = await page
+        .getByRole("link", { name: "Print billing record" })
+        .getAttribute("href");
+      await expect((await page.request.get(invoice!)).ok()).toBeTruthy();
+      await desk.goto(invoice!);
+      await expect(desk.getByRole("heading", { name: "404" })).toBeVisible();
       await page.getByRole("link", { name: "Reports", exact: true }).click();
       await expect(
         page.getByText("Registered patients", { exact: true }),
       ).toBeVisible();
+      const clinicId = new URL(page.url()).searchParams.get("organization")!;
+      const sameDay = new Date().toISOString().slice(0, 10);
+      const csvPath = `/api/clinic/report?organization=${clinicId}&from=${sameDay}&to=${sameDay}`;
+      const report = await page.request.get(csvPath);
+      expect(report.ok()).toBeTruthy();
+      expect(await report.text()).toContain(
+        "Date,Appointments,Completed,Cancelled,No-show,Registrations",
+      );
+      expect((await desk.request.get(csvPath)).status()).toBe(403);
+
+      await patient.goto("/patient");
+      await patient.locator('select[name="language"]').selectOption("hi");
+      await patient.getByRole("button", { name: "Apply language" }).click();
+      await expect(
+        patient.getByRole("heading", { name: "रोगी पोर्टल" }),
+      ).toBeVisible();
+      await patient.locator('select[name="language"]').selectOption("en");
+      await patient.getByRole("button", { name: "Apply language" }).click();
+      await expect(
+        patient.getByRole("heading", { name: "Patient portal" }),
+      ).toBeVisible();
+
+      process.loadEnvFile(".env.local");
+      const api = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      if (
+        !api ||
+        !key ||
+        !["localhost", "127.0.0.1"].includes(new URL(api).hostname)
+      )
+        throw new Error("This test requires local Supabase");
+      const signIn = () =>
+        request.post(`${api}/auth/v1/token?grant_type=password`, {
+          headers: { apikey: key },
+          data: { email: patientEmail, password: patientPassword },
+        });
+      const authResponse = await signIn();
+      expect(authResponse.ok()).toBeTruthy();
+      const { access_token: oldToken } = (await authResponse.json()) as {
+        access_token: string;
+      };
+      const read = () =>
+        request.get(`${api}/rest/v1/care_patients?select=id`, {
+          headers: { apikey: key, Authorization: `Bearer ${oldToken}` },
+        });
+      expect((await read()).ok()).toBeTruthy();
+      await admin.goto("/platform/users");
+      await admin
+        .getByRole("textbox", { name: "Find email" })
+        .fill(patientEmail);
+      await admin.getByRole("button", { name: "Search" }).click();
+      const account = admin
+        .getByRole("listitem")
+        .filter({ hasText: patientEmail });
+      await account.getByText("Account access", { exact: true }).click();
+      await account
+        .getByRole("button", { name: "Suspend sign-in and revoke sessions" })
+        .click();
+      await expect(admin.getByRole("status")).toContainText(
+        "Platform account change saved.",
+      );
+      expect((await read()).status()).toBe(403);
+      expect((await signIn()).ok()).toBeFalsy();
+      await admin
+        .getByRole("textbox", { name: "Find email" })
+        .fill(patientEmail);
+      await admin.getByRole("button", { name: "Search" }).click();
+      await account.getByText("Account access", { exact: true }).click();
+      await account.getByRole("button", { name: "Reactivate sign-in" }).click();
+      await expect(admin.getByRole("status")).toContainText(
+        "Platform account change saved.",
+      );
+      expect((await signIn()).ok()).toBeTruthy();
+      expect((await read()).status()).toBe(403);
+      await admin.goto("/platform/organizations");
     } finally {
       await staffContext.close();
       await receptionContext.close();

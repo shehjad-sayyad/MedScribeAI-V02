@@ -53,3 +53,7 @@ Remaining release work includes production privacy and clinical validation, glob
 ## Final application continuation
 
 - Baseline b8480c12bb6668d0f5328bab4cf5bb1181390615 verified on GitHub. See the [release gap inventory](docs/FINAL_FEATURE_AUDIT.md).
+
+- **Implemented** — Clinical draft revision checks, unsaved-change alerts, patient-only printable records, audited MFA-gated account suspension and session revocation, branch closures, an inquiry inbox, printable clinic ledger records, aggregate CSV reporting, and appointment-notification preferences.
+- **Verified locally** — Lint, strict TypeScript, production build, 6 unit tests, 130 PostgreSQL assertions, 8 Chromium tests, and two runs of the synthetic demo seed. Browser coverage includes account suspension and stale-token denial, a two-medication consultation, record release, patient printing, and clinic report access controls.
+- **Pending** — Calendar-grid scheduling, richer operational metrics, continuous clinical autosave, complete localization, discrete prescription strength and route fields, a production recovery process, payment processing, certified interoperability, and field performance measurement. External AI remains disabled.

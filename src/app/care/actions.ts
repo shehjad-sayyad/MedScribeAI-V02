@@ -108,8 +108,13 @@ export async function saveCare(form: FormData) {
             consent: form.get("consent") === "on",
           });
         case "record":
-          return client.rpc("care_save_record_items", {
+          return client.rpc("care_save_record_revision", {
             visit: id("visit"),
+            expected_revision: z.coerce
+              .number()
+              .int()
+              .nonnegative()
+              .parse(form.get("revision")),
             expected_version: z.coerce
               .number()
               .int()
@@ -129,8 +134,13 @@ export async function saveCare(form: FormData) {
             })).filter((item) => Object.values(item).some(Boolean)),
           });
         case "advance":
-          return client.rpc("care_advance_record", {
+          return client.rpc("care_advance_record_revision", {
             record_id: id("record"),
+            expected_revision: z.coerce
+              .number()
+              .int()
+              .positive()
+              .parse(form.get("revision")),
             next_status: z
               .enum(["in_review", "approved", "released"])
               .parse(form.get("next")),
@@ -145,13 +155,17 @@ export async function saveCare(form: FormData) {
   }
   search.set(
     "result",
-    code === "23505"
-      ? "conflict"
-      : code === "23514"
-        ? "unavailable"
-        : code
-          ? "failed"
-          : "saved",
+    code === "40001"
+      ? "stale"
+      : code === "23505"
+        ? "conflict"
+        : code === "23514"
+          ? action === "record" || action === "advance"
+            ? "clinical"
+            : "unavailable"
+          : code
+            ? "failed"
+            : "saved",
   );
   revalidatePath(`/${route}`);
   redirect(`/${route}?${search.toString()}`);

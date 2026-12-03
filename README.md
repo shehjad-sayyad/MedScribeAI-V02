@@ -82,3 +82,15 @@ Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm exec supabase test db`, an
 The platform operator directory supports search and audited grants/removals. Clinic administrators manage manual billing records and clinician guidance templates. Doctors can record up to five medications in a version. The patient account link workflow requires the current owner to request a transfer and the intended verified account to accept before expiry. Clinic patient operations summaries contain no clinical records.
 
 [Responsive dashboard screenshots](docs/screenshots/README.md) · [Hardening audit](docs/design/HARDENING_AUDIT.md)
+
+## Final academic release
+
+MedScribeAI connects synthetic clinic onboarding, registration, appointment management, care documentation, release, and reporting in one role-scoped application. The project addresses handoff between the scheduling and clinical teams while exposing only the patient's authorized released information.
+
+- Application routes and server actions live in `src/app`. Shared UI and server integrations are in `src/components` and `src/lib`.
+- Database changes are in `supabase/migrations`, policy tests in `supabase/tests`, browser scenarios in `tests/e2e`, and disposable demo automation in `scripts`.
+- The release adds session revocation, global account suspension, draft revision checks, patient print views, branch closures, platform inquiries, printable ledgers, dated CSV reports and appointment notification preferences.
+- Patient heading and intake translations are provided in English, Hindi and Marathi. The rest of the site remains primarily English.
+- Known gaps include continuous clinical autosave, independent clinical review and identity recovery operators, complete localization, verified interoperability export, and production deployment validation.
+
+[Windows, Linux/macOS, backup, restoration and future deployment](docs/deployment/RELEASE_SETUP.md) · [Feature audit](docs/FINAL_FEATURE_AUDIT.md) · [Security notes](docs/security/RELEASE_SECURITY.md) · [Performance](docs/design/PERFORMANCE.md) · [FHIR mapping design](docs/api/FHIR_R4_MAPPING.md) · [AI handoff](docs/ai/MODEL_HANDOFF.md)

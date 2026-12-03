@@ -4,7 +4,7 @@ export const metadata = { title: "Platform audit log" };
 
 export default async function Page() {
   const client = await requirePlatform();
-  const [onboarding, status, plans, access] = await Promise.all([
+  const [onboarding, status, plans, access, sessions] = await Promise.all([
     client
       .from("platform_onboarding_audit")
       .select("id, request_id, actor_id, created_at, decision")
@@ -23,6 +23,11 @@ export default async function Page() {
     client
       .from("platform_access_audit")
       .select("id,actor_id,subject_id,granted,created_at")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    client
+      .from("platform_session_audit")
+      .select("id,actor_id,subject_id,action,created_at")
       .order("created_at", { ascending: false })
       .limit(50),
   ]);
@@ -53,6 +58,17 @@ export default async function Page() {
         : "Platform access removed",
       reference: row.subject_id,
     })),
+    ...(sessions.data ?? []).map((row) => ({
+      ...row,
+      id: `session-${row.id}`,
+      outcome:
+        row.action === "revoke"
+          ? "Sessions revoked"
+          : row.action === "suspend"
+            ? "Account suspended"
+            : "Account reactivated",
+      reference: row.subject_id,
+    })),
   ]
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
     .slice(0, 50);
@@ -64,7 +80,11 @@ export default async function Page() {
         Recent organization decisions, status changes, plan updates, manual
         assignments and platform access changes.
       </p>
-      {onboarding.error || status.error || plans.error || access.error ? (
+      {onboarding.error ||
+      status.error ||
+      plans.error ||
+      access.error ||
+      sessions.error ? (
         <p role="alert" className="mt-5 text-red-700">
           Audit history could not be loaded.
         </p>

@@ -1,3 +1,4 @@
+import { Closures } from "../closures";
 import { ManagedRecords } from "../managed-records";
 import { Brand } from "@/components/brand";
 import Link from "next/link";
@@ -18,6 +19,7 @@ const sections = {
   dashboard: "Dashboard",
   organization: "Organization",
   branches: "Branches",
+  closures: "Closures",
   departments: "Departments",
   doctors: "Doctors",
   staff: "Staff",
@@ -471,6 +473,23 @@ export default async function Page({
             </dl>
           </section>
         )}
+        {section === "reports" && (
+          <form
+            action="/api/clinic/report"
+            className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-white p-4"
+          >
+            <input type="hidden" name="organization" value={organization} />
+            <label className="text-sm">
+              From
+              <input type="date" className="field" name="from" required />
+            </label>
+            <label className="text-sm">
+              To
+              <input type="date" className="field" name="to" required />
+            </label>
+            <Button>Download activity CSV</Button>
+          </form>
+        )}
         {trends?.data?.length ? (
           <section className="overflow-x-auto rounded-xl border border-border bg-white p-4">
             <h2 className="font-bold">Last seven clinic days</h2>
@@ -512,6 +531,9 @@ export default async function Page({
           >
             Open notification history
           </Link>
+        )}
+        {section === "closures" && (
+          <Closures organization={organization} branches={branches.data} />
         )}
         {(section === "billing" || section === "templates") && (
           <ManagedRecords organization={organization} section={section} />

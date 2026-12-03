@@ -1,3 +1,10 @@
+import { DraftGuard } from "./draft-guard";
+import {
+  patientCopy,
+  patientLanguages,
+  type PatientLanguage,
+} from "@/lib/patient-language";
+import { selectPatientLanguage } from "@/app/patient/language";
 import { QueueRefresh } from "./queue-refresh";
 import { DocumentControls, RemoveRecording } from "./document-controls";
 import Link from "next/link";
@@ -45,6 +52,7 @@ type Slot = {
 };
 type Doctor = { id: string; name: string };
 export type RecordRow = {
+  revision?: number;
   id: string;
   visit_id: string;
   version: number;
@@ -108,6 +116,10 @@ const labels = {
   released: "Release to patient",
 };
 const resultMessages = {
+  clinical:
+    "Check required SOAP fields and medication details. Every medication must be unique within this prescription.",
+  stale:
+    "Another save changed this record. Review the latest draft before editing again.",
   saved: "Changes saved.",
   conflict:
     "This email is already registered or the appointment slot was taken.",
@@ -132,7 +144,12 @@ function Form({
   label: string;
 }) {
   return (
-    <form action={saveCare} className="space-y-3">
+    <form
+      action={saveCare}
+      className="space-y-3"
+      data-clinical-draft={action === "record" ? true : undefined}
+    >
+      {action === "record" && <DraftGuard />}
       <input type="hidden" name="route" value={route} />
       <input type="hidden" name="action" value={action} />
       <input
@@ -345,35 +362,46 @@ function IntakeForm({
   location,
   visit,
   intake,
+  language,
 }: {
   location: Context;
   visit: Visit;
   intake: Intake | null;
+  language: PatientLanguage;
 }) {
+  const copy = patientCopy[language];
   return (
     <section className={panel}>
-      <h2 className="text-lg font-semibold">Visit intake</h2>
+      <h2 className="text-lg font-semibold">{copy.intake}</h2>
       {["booked", "waiting", "called"].includes(visit.status) ? (
         <Form
           route="patient"
           action="intake"
           location={location}
           visit={visit.id}
-          label="Confirm intake"
+          label={copy.confirm}
         >
           <TextArea
             name="complaint"
-            label="Chief complaint"
+            label={copy.complaint}
             value={intake?.complaint}
             max={2000}
             required
           />
-          <TextArea name="symptoms" label="Symptoms" value={intake?.symptoms} />
+          <TextArea
+            name="symptoms"
+            label={copy.symptoms}
+            value={intake?.symptoms}
+          />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field name="duration" label="Duration" value={intake?.duration} />
+            <Field
+              name="duration"
+              label={copy.duration}
+              value={intake?.duration}
+            />
             <Field
               name="severity"
-              label="Severity (0–10)"
+              label={copy.severity}
               value={intake?.severity ?? 0}
               type="number"
               required
@@ -381,22 +409,21 @@ function IntakeForm({
           </div>
           <TextArea
             name="medications"
-            label="Current medications"
+            label={copy.medications}
             value={intake?.medications}
           />
           <TextArea
             name="allergies"
-            label="Allergies"
+            label={copy.allergies}
             value={intake?.allergies}
           />
           <TextArea
             name="history"
-            label="Relevant history"
+            label={copy.history}
             value={intake?.history}
           />
           <label className="block text-sm">
-            <input type="checkbox" name="consent" required /> I confirm this
-            information and consent to share it with the clinical team.
+            <input type="checkbox" name="consent" required /> {copy.consent}
           </label>
         </Form>
       ) : (
@@ -497,6 +524,7 @@ function DoctorRecord({
         >
           <input type="hidden" name="next" value={next} />
           <input type="hidden" name="record" value={record.id} />
+          <input type="hidden" name="revision" value={record.revision} />
         </Form>
       )}
       {record?.status !== "in_review" && (
@@ -540,6 +568,11 @@ function DoctorRecord({
               </dl>
             </details>
             <input type="hidden" name="version" value={record?.version ?? 0} />
+            <input
+              type="hidden"
+              name="revision"
+              value={record?.revision ?? 0}
+            />
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {soap.map(([key, label]) => (
                 <TextArea
@@ -659,10 +692,13 @@ function Documents({
 export async function CareWorkspace({
   route,
   query,
+  language = "en",
 }: {
   route: Route;
   query: CareQuery;
+  language?: PatientLanguage;
 }) {
+  const copy = patientCopy[language];
   const client = await createClient();
   if (!client) redirect("/login");
   const {
@@ -953,7 +989,9 @@ export async function CareWorkspace({
           <p className="text-sm text-muted-foreground">
             {location.clinic} · {location.branch} · {location.timezone}
           </p>
-          <h1 className="text-3xl font-bold">{title[route]}</h1>
+          <h1 className="text-3xl font-bold">
+            {route === "patient" ? copy.portal : title[route]}
+          </h1>
         </div>
         {locations.length > 1 && (
           <nav aria-label="Clinic branches" className="flex flex-wrap gap-3">
@@ -972,6 +1010,28 @@ export async function CareWorkspace({
           </nav>
         )}
       </header>
+      {route === "patient" && (
+        <form
+          action={selectPatientLanguage}
+          className="flex flex-wrap items-center gap-3 print:hidden"
+        >
+          <label className="text-sm">
+            Language / भाषा{" "}
+            <select
+              name="language"
+              className="ml-2 rounded border border-border bg-white p-2"
+              defaultValue={language}
+            >
+              {Object.entries(patientLanguages).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button variant="outline">Apply language</Button>
+        </form>
+      )}
       {status && (
         <p role="status" className="rounded border border-border bg-white p-3">
           {status}
@@ -1098,7 +1158,7 @@ export async function CareWorkspace({
             </p>
           </section>
           <section className={panel}>
-            <h2 className="text-lg font-semibold">Book an appointment</h2>
+            <h2 className="text-lg font-semibold">{copy.booking}</h2>
             {!slots.length ? (
               <p className="text-sm">
                 No slots are currently available for this branch.
@@ -1135,7 +1195,12 @@ export async function CareWorkspace({
             )}
           </section>
           {selected && (
-            <IntakeForm location={location} visit={selected} intake={intake} />
+            <IntakeForm
+              language={language}
+              location={location}
+              visit={selected}
+              intake={intake}
+            />
           )}
           {selected && (
             <Documents
@@ -1145,7 +1210,7 @@ export async function CareWorkspace({
             />
           )}
           <section className={panel}>
-            <h2 className="text-lg font-semibold">Released records</h2>
+            <h2 className="text-lg font-semibold">{copy.released}</h2>
             {!releasedResponse?.data?.length ? (
               <p className="text-sm">
                 Your clinician-released records will appear here.
@@ -1161,6 +1226,12 @@ export async function CareWorkspace({
                     {date.format(new Date(record.released_at!))}
                   </summary>
                   <RecordView record={record} />
+                  <Link
+                    className="text-sm text-primary underline"
+                    href={`/patient/records/${record.id}`}
+                  >
+                    Print released record
+                  </Link>
                 </details>
               ))
             )}
