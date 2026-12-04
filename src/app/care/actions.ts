@@ -8,6 +8,71 @@ import { createClient } from "@/lib/supabase/server";
 
 const uuid = z.uuid();
 const section = z.enum(["reception", "patient", "doctor"]);
+function draftInput(form: FormData) {
+  const text = (key: string, max: number) =>
+    z
+      .string()
+      .trim()
+      .max(max)
+      .parse(form.get(key) ?? "");
+  return {
+    visit: uuid.parse(form.get("visit")),
+    expected_revision: z.coerce
+      .number()
+      .int()
+      .nonnegative()
+      .parse(form.get("revision")),
+    expected_version: z.coerce
+      .number()
+      .int()
+      .nonnegative()
+      .parse(form.get("version")),
+    subjective_text: text("subjective", 10000),
+    objective_text: text("objective", 10000),
+    assessment_text: text("assessment", 10000),
+    plan_text: text("plan", 10000),
+    transcript_text: text("transcript", 20000),
+    items: Array.from({ length: 5 }, (_, index) => ({
+      medication: text(`medication-${index}`, 200),
+      strength: text(`strength-${index}`, 120),
+      route: text(`route-${index}`, 120),
+      dosage: text(`dosage-${index}`, 120),
+      frequency: text(`frequency-${index}`, 120),
+      duration: text(`duration-${index}`, 120),
+      instructions: text(`instructions-${index}`, 1000),
+    })).filter((item) => Object.values(item).some(Boolean)),
+  };
+}
+
+export async function saveDraftAutomatically(form: FormData) {
+  const client = await createClient();
+  if (!client || !(await client.auth.getUser()).data.user)
+    return { status: "failed" as const };
+
+  try {
+    const { data, error } = await client
+      .rpc("care_autosave_draft", draftInput(form))
+      .single();
+    if (error || !data) {
+      return {
+        status:
+          error?.code === "40001" ? ("conflict" as const) : ("failed" as const),
+      };
+    }
+    const saved = z
+      .object({ revision: z.number().int().positive(), saved_at: z.string() })
+      .parse(data);
+    return {
+      status: "saved" as const,
+      revision: saved.revision,
+      savedAt: saved.saved_at,
+    };
+  } catch (error) {
+    if (error instanceof z.ZodError) return { status: "failed" as const };
+    throw error;
+  }
+}
+
 export async function saveCare(form: FormData) {
   const route = section.parse(form.get("route"));
   const client = await createClient();
@@ -127,33 +192,7 @@ export async function saveCare(form: FormData) {
             consent: form.get("consent") === "on",
           });
         case "record":
-          return client.rpc("care_save_record_revision", {
-            visit: id("visit"),
-            expected_revision: z.coerce
-              .number()
-              .int()
-              .nonnegative()
-              .parse(form.get("revision")),
-            expected_version: z.coerce
-              .number()
-              .int()
-              .nonnegative()
-              .parse(form.get("version")),
-            subjective_text: text("subjective", 10000),
-            objective_text: text("objective", 10000),
-            assessment_text: text("assessment", 10000),
-            plan_text: text("plan", 10000),
-            transcript_text: text("transcript", 20000),
-            items: Array.from({ length: 5 }, (_, index) => ({
-              medication: text(`medication-${index}`, 200),
-              strength: text(`strength-${index}`, 120),
-              route: text(`route-${index}`, 120),
-              dosage: text(`dosage-${index}`, 120),
-              frequency: text(`frequency-${index}`, 120),
-              duration: text(`duration-${index}`, 120),
-              instructions: text(`instructions-${index}`, 1000),
-            })).filter((item) => Object.values(item).some(Boolean)),
-          });
+          return client.rpc("care_save_record_revision", draftInput(form));
         case "vitals": {
           const value = (name: string, min: number, max: number, step = 1) => {
             const raw = form.get(name);

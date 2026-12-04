@@ -25,3 +25,5 @@ Priority 0 starts with manual evidence review, existing multilingual intake and 
 The doctor draft also displays a deterministic presence checklist for SOAP sections, intake and current-revision claim reviews. Prescription and consent-specific status, longitudinal history expansion, feedback governance and cross-document comparison remain open.
 
 Visit vitals extend the longitudinal foundation with structured observations for the selected visit. Cross-visit comparison and patient-facing release of structured vitals remain open.
+
+The clinical documentation foundation now persists timed edits to existing drafts using the same revision guard as manual saves. Evidence reviews remain revision-specific. Save the draft explicitly to refresh the review panel before continuing.

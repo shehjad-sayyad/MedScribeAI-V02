@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(83);
+select plan(87);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
@@ -66,6 +66,8 @@ select lives_ok($$select care_review_evidence(current_setting('care_test.record'
 select is((select source_text from care_evidence_reviews),'Synthetic complaint','review captures actual immutable source text');
 select throws_ok($$select care_review_evidence(current_setting('care_test.record')::uuid,0,'subjective','complaint','supported','stale')$$,'40001','The record has changed. Review the latest draft before saving.','stale evidence review is denied');
 select throws_ok($$select care_review_evidence(current_setting('care_test.record')::uuid,(select revision from care_records),'subjective','none','supported','missing')$$,'23514','Select available evidence for this review','supported review requires a source');
+select lives_ok($$select care_autosave_draft(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript',(select medications from care_records))$$,'assigned doctor can autosave latest draft');
+select throws_ok($$select care_autosave_draft(current_setting('care_test.visit')::uuid,1,(select revision-1 from care_records),'','','','','','[]')$$,'40001','The record has changed. Review the latest draft before saving.','concurrent stale autosave fails');
 select lives_ok($$select care_register_claim(current_setting('care_test.record')::uuid,(select revision from care_records),'subjective','Synthetic subjective')$$,'assigned clinician registers an exact clinical claim');
 select set_config('care_test.claim',(select id::text from care_claims),true) as claim_id \gset
 select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'23514','Resolve registered claims against the current draft before review','unreviewed claims block review');
@@ -82,7 +84,9 @@ select throws_ok($$select care_advance_record_revision(current_setting('care_tes
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
 select lives_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'approved')$$,'assigned doctor approves');
 select lives_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'released')$$,'assigned doctor releases approved note');
+select throws_ok($$select care_autosave_draft(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'','','','','','[]')$$,'23514','Autosave requires an existing draft','autosave cannot create amendments');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
+select throws_ok($$select care_autosave_draft(current_setting('care_test.visit')::uuid,1,1,'','','','','','[]')$$,'42501',null,'patient cannot autosave a clinician draft');
 select ok(care_printable_release(current_setting('care_test.record')::uuid) is not null,'patient can print own release');
 select is((select count(*) from care_interview_history(current_setting('care_test.visit')::uuid) where override_reason is not null),0::bigint,'patient history omits internal override reasons');
 select is((select count(*) from care_visit_vitals),0::bigint,'patient cannot read internal visit vitals');

@@ -427,14 +427,12 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await expect(doctor.getByText("36.8", { exact: true })).toBeVisible();
       await captureP0(
         doctor,
-        doctor
-          .locator("section")
-          .filter({
-            has: doctor.getByRole("heading", {
-              name: "Visit vitals",
-              exact: true,
-            }),
+        doctor.locator("section").filter({
+          has: doctor.getByRole("heading", {
+            name: "Visit vitals",
+            exact: true,
           }),
+        }),
         "visit-vitals",
       );
 
@@ -502,6 +500,25 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await expect(transcript).toHaveValue("");
       await transcript.fill("Synthetic transcript नमस्कार");
       await doctor.getByRole("button", { name: "Save draft" }).click();
+      await expect(
+        doctor.getByText("Autosave is on for this draft."),
+      ).toBeVisible();
+      const objective = doctor.locator('textarea[name="objective"]');
+      await expect(objective).toBeVisible();
+      await objective.fill("Synthetic Objective updated by autosave", {
+        timeout: 5000,
+      });
+      await expect(
+        doctor
+          .locator("[data-clinical-draft]")
+          .getByRole("status")
+          .filter({ hasText: "Draft saved" }),
+      ).toBeVisible();
+      await doctor.reload();
+      await expect(objective).toHaveValue(
+        "Synthetic Objective updated by autosave",
+      );
+
       const evidenceForm = doctor.locator("form").filter({
         has: doctor.getByRole("button", { name: "Save evidence review" }),
       });

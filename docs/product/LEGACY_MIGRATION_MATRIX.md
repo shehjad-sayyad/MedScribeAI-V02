@@ -12,3 +12,5 @@ This inventory uses the supplied feature brief and the source at the verified ma
 | Safety and coding | Manual verification and deterministic presence checks | Validated coding library and clinically reviewed safety rules |
 | AI generation | Disabled health response and future contracts | Model handoff and validation in a separate phase |
 | Sample and public walkthrough | Synthetic product tour and guarded local seed | Richer case library and expanded demonstrations |
+
+Draft autosave now extends the existing SOAP, transcript and prescription editor. First save and amendment creation remain explicit, and clinical review actions use saved revisions.

@@ -99,3 +99,11 @@ Restored the local Storage service without resetting the database. All nine Chro
 - Local PostgreSQL verification passed 161 assertions.
 
 Lint, TypeScript, production build, eight unit tests and nine Playwright tests passed. The cross-role browser flow verifies saving a temperature and the existing Auth, Storage, claim and release workflows. The gallery includes synthetic visit-vitals captures at three widths with reduced motion.
+
+## Clinical draft autosave
+
+- Starting checkpoint remote CI reported success for application and local Supabase checks. Existing screenshot edits were preserved outside this code checkpoint.
+- Existing clinical drafts now save SOAP, transcript and prescription fields after a short pause, with status, timestamps and retry. The new PostgreSQL function shares the appointment lock and revision check with manual writes, allows only assigned clinicians to write, and excludes signed records and new amendments. Clinical text is kept out of persistent browser storage.
+- Local lint, strict TypeScript, production build, 8 unit tests and 165 PostgreSQL assertions passed. The PostgreSQL suite includes a successful autosave, a stale concurrent revision, an unauthorized patient and an attempt after release.
+- Hosted work remains gated by rotation of the exposed credentials, current authorized access, backup and explicit authorization for the hosted migration. No merge to main or hosted configuration change was made.
+- All 9 Playwright tests passed with local private Storage enabled. The synthetic Doctor flow verifies an autosaved SOAP edit after reload before completing evidence review and patient release.

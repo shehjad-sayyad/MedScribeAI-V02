@@ -170,6 +170,7 @@ function Form({
   visit,
   children,
   label,
+  autosaveRevision,
 }: {
   route: Route;
   action: string;
@@ -177,6 +178,7 @@ function Form({
   visit?: string;
   children?: React.ReactNode;
   label: string;
+  autosaveRevision?: number;
 }) {
   return (
     <form
@@ -184,7 +186,12 @@ function Form({
       className="space-y-3"
       data-clinical-draft={action === "record" ? true : undefined}
     >
-      {action === "record" && <DraftGuard />}
+      {action === "record" && (
+        <DraftGuard
+          key={`${visit}-${autosaveRevision ?? "manual"}`}
+          autosave={autosaveRevision !== undefined}
+        />
+      )}
       <input type="hidden" name="route" value={route} />
       <input type="hidden" name="action" value={action} />
       <input
@@ -738,6 +745,9 @@ function DoctorRecord({
             location={location}
             visit={visit.id}
             label="Save draft"
+            autosaveRevision={
+              record?.status === "draft" ? record.revision : undefined
+            }
           >
             <details className="rounded border border-border p-2 text-sm">
               <summary className="cursor-pointer font-medium">

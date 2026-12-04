@@ -9,3 +9,7 @@
 | Visit vitals | Implemented locally | Assigned clinician entry and history. Append-only, audited, and scoped to the visit. |
 | Live deployment | Blocked | The target is confirmed. Credential remediation and authorized access are required before hosted migrations. |
 | Remaining enterprise work | Pending | Full autosave, coding, vitals, governed feedback, independent review, document comparison, waitlist, richer analytics and final visual acceptance. |
+
+### Draft persistence checkpoint
+
+Existing clinical drafts now support debounced server autosave for SOAP, internal transcript and prescription fields. A database transaction enforces the expected revision, draft-only status and assigned-doctor access. First save and amendment creation remain explicit. Multi-tab conflicts retain unsaved form input in the current tab. Independent review, cross-document comparison and waitlist remain open.
