@@ -667,6 +667,12 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await expect(versions.getByText("Synthetic सुधारणा")).toBeVisible();
       await segments.getByLabel("Search transcript segments").fill("नमस्कार");
       await expect(revisedSegment).toBeVisible();
+      await doctor.getByText("Vitals trends", { exact: true }).click();
+      await expect(
+        doctor.getByText(
+          "At least two visits with the same measurement are needed to show a trend.",
+        ),
+      ).toBeVisible();
       for (const field of ["Subjective", "Objective", "Assessment", "Plan"])
         await doctor
           .getByLabel(field, { exact: true })
@@ -833,6 +839,23 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       expect(
         (await printPage.pdf({ format: "A4" })).subarray(0, 4).toString(),
       ).toBe("%PDF");
+      const prescription = await doctor
+        .getByRole("link", { name: "Open printable prescription" })
+        .getAttribute("href");
+      await printPage.goto(prescription!);
+      await expect(
+        printPage.getByRole("heading", { name: "MedScribeAI prescription" }),
+      ).toBeVisible();
+      await expect(
+        printPage.getByText("Synthetic medication 2", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        printPage.getByText("Synthetic Assessment", { exact: true }),
+      ).toHaveCount(0);
+      expect((await desk.request.get(prescription!)).status()).toBe(404);
+      expect(
+        (await printPage.pdf({ format: "A4" })).subarray(0, 4).toString(),
+      ).toBe("%PDF");
       await printPage.close();
       await patient.reload();
       await patient.getByText(/^Version 1 ·/).click();
@@ -852,6 +875,18 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await expect(
         patient.getByRole("heading", { name: "Released medical record" }),
       ).toBeVisible();
+      await patient
+        .getByRole("link", { name: "Open printable prescription" })
+        .click();
+      await expect(
+        patient.getByRole("heading", { name: "Released prescription" }),
+      ).toBeVisible();
+      await expect(
+        patient.getByText("Synthetic medication 2", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        patient.getByText("Synthetic Assessment", { exact: true }),
+      ).toHaveCount(0);
       await patient.goto("/workspace/notifications");
       const release = patient
         .getByRole("listitem")

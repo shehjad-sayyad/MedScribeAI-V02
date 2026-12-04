@@ -7,11 +7,11 @@ Baseline `3cecabfbe8ca07d103f26b7500a606ea0ac69b66`. Existing functionality is s
 | 01 | Independent reviewer reassignment | IMPLEMENTED_NOT_FULLY_TESTED | Local migration, Doctor form and authorization tests. Browser reassignment remains open. |
 | 02 | Reviewer-side evidence browsing | PARTIALLY_IMPLEMENTED | Scoped citations and correction history. Document bytes and audio timestamps remain open. |
 | 03 | Autosave conflict recovery and synchronization | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
-| 04 | Complete structured prescriptions | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 04 | Complete structured prescriptions | PARTIALLY_IMPLEMENTED | Approved and released prescriptions support a dedicated print view. Configurable limits remain open. |
 | 05 | Structured patient medical history | PARTIALLY_IMPLEMENTED | Local per-visit history and append-only corrections. See the structured history checkpoint. |
 | 06 | Medication and allergy management | PARTIALLY_IMPLEMENTED | Scoped patient registry and reconciliation. Timeline integration remains open. |
 | 07 | Advanced vitals and BMI | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
-| 08 | Historical vitals comparison | PARTIALLY_IMPLEMENTED | Earlier assigned visit measurements are shown. Trend charts remain open. |
+| 08 | Historical vitals comparison | PARTIALLY_IMPLEMENTED | Added scoped trend charts and measurement tables. Date filters, broader history and release policy remain open. |
 | 09 | Advanced audio recording controls | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 10 | Transcript timestamps and speaker labels | PARTIALLY_IMPLEMENTED | Assigned-clinician segment entry and version history. Direct evidence links and final responsive verification remain open. |
 | 11 | Complete Bento SOAP workstation | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
@@ -118,3 +118,13 @@ Checkpoint verification passed lint, strict TypeScript, production build, 8 unit
 Task 02 extends `src/app/doctor/reviews/page.tsx`, `src/app/api/care/documents/route.ts` and migration `20261204004400_scoped_cosign_documents.sql`. Only explicitly cited private documents from the current submitted revision can be downloaded by a pending assigned reviewer. Assignment reassignment and review completion remove reviewer-specific access. The existing active-session Storage policy still applies. Audio timestamp citations, inline PDF navigation and responsive screenshots remain open. The next workstation deliverable is Task 08 historical vitals trend charts, followed by Task 04 prescription printing and Task 02 audio timestamp citations.
 
 Lint, strict TypeScript, build, 8 unit tests, 210 pgTAP assertions and 10 Chromium tests passed. The synthetic browser verified actual file retrieval by the reviewer, denial to reception and revocation after co-sign.
+
+## Vitals trends and prescription printing checkpoint
+
+Task 08 uses `src/app/care/vital-trends.tsx` and the existing clinician-scoped vital measurements. The charts compare latest readings from available assigned visits, retain units and show recorded timestamps and sources in tables. Missing values are skipped. Date filters, broader history and vital measurement release remain open.
+
+Task 04 adds prescription-only print views in the existing Doctor and Patient print routes. The views use the same approved or released record authorization and render current or legacy medication fields without SOAP content. Configurable medication limits remain open.
+
+Continue with Task 02 audio timestamp citations and segment-level evidence linking, then Task 03 server revision comparison and conflict resolution. Tasks 08 and 04 remain partial until their remaining acceptance requirements are met.
+
+Local lint, strict TypeScript, production build, 10 unit tests, 210 pgTAP assertions and 10 Playwright tests passed. Browser coverage includes prescription PDF generation, patient release and reception denial. The vitals trend table and flat values are covered by component tests. Fresh responsive screenshots and final acceptance remain open.

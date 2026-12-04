@@ -162,3 +162,11 @@ Lint, strict TypeScript, production build, 8 unit tests, 205 pgTAP assertions an
 Task 02 adds private downloads for documents cited in the latest claim decisions for the submitted revision. The reviewer sees the cited PDF page number if recorded. The download and Supabase Storage policies resolve the current assignment at read time and preserve the active-session requirement. The database suite checks that uncited files stay hidden and access follows reassignment. Audio offsets and inline page previews remain open.
 
 Lint, strict TypeScript, production build, 8 unit tests, 210 pgTAP assertions and 10 Chromium tests passed. The browser verified a cited PDF download by the assigned reviewer, denial to reception, and revocation after co-sign.
+
+## Vitals trends and prescription printing
+
+The Doctor encounter now shows trends across measurements from the selected visit and up to five earlier assigned visits, with units, observed range and a table of dates, values and sources. A trend requires two recorded values for the same measure. Historical date filters, broader pagination and a separate vitals-release policy remain open.
+
+The printable record routes now offer a prescription-only view. The assigned doctor can print an approved or released prescription. The patient can print after record release using the existing release authorization. The layouts display medications without SOAP content. Configurable medication limits remain open.
+
+Lint, strict TypeScript, production build, 10 unit tests, 210 pgTAP assertions and 10 Playwright tests passed. The browser verified prescription-only output for the assigned doctor and released patient, PDF generation, reception denial and the vitals empty state. Component tests cover the trend table and equal values. The production dependency audit reported zero known vulnerabilities.

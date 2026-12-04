@@ -1,5 +1,6 @@
 import { careUploadLimit } from "@/lib/care-upload-limit";
 import { PatientRegistry, type RegistryEntry } from "./patient-registry";
+import { VitalTrend } from "./vital-trends";
 import { VisitHistoryPanel, type VisitHistoryEntry } from "./visit-history";
 import {
   prescriptionFields,
@@ -577,24 +578,34 @@ export function RecordView({ record }: { record: RecordRow }) {
           <p className="whitespace-pre-wrap text-sm">{record[key]}</p>
         </div>
       ))}
-      {(record.medications ?? (record.medication ? [record] : [])).map(
-        (item, index) => (
-          <dl
-            key={index}
-            className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-sm"
-          >
-            {prescriptionFields
-              .filter(([key]) => item[key])
-              .map(([key, label]) => (
-                <div key={key}>
-                  <dt className="font-semibold">{label}</dt>
-                  <dd>{item[key]}</dd>
-                </div>
-              ))}
-          </dl>
-        ),
-      )}
+      <PrescriptionItems record={record} />
     </article>
+  );
+}
+
+export function hasPrescription(record: RecordRow) {
+  return record.medications
+    ? record.medications.length > 0
+    : Boolean(record.medication);
+}
+
+export function PrescriptionItems({ record }: { record: RecordRow }) {
+  return (record.medications ?? (record.medication ? [record] : [])).map(
+    (item, index) => (
+      <dl
+        key={index}
+        className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-sm print:break-inside-avoid"
+      >
+        {prescriptionFields
+          .filter(([key]) => item[key])
+          .map(([key, label]) => (
+            <div key={key}>
+              <dt className="font-semibold">{label}</dt>
+              <dd className="break-words">{item[key]}</dd>
+            </div>
+          ))}
+      </dl>
+    ),
   );
 }
 
@@ -740,6 +751,15 @@ function DoctorRecord({
           >
             Open printable record
           </Link>
+          {["approved", "released"].includes(record.status ?? "") &&
+            hasPrescription(record) && (
+              <Link
+                href={`/doctor/print/${record.id}?view=prescription`}
+                className="ml-4 inline-block text-sm text-primary underline"
+              >
+                Open printable prescription
+              </Link>
+            )}
         </div>
       )}
       {record && (
@@ -1489,6 +1509,38 @@ export async function CareWorkspace({
     if (!latestPriorVitals.has(row.visit_id))
       latestPriorVitals.set(row.visit_id, row);
   }
+  const latestCurrentVitals = currentVitals.find(
+    (row) => !supersededVitals.has(row.id),
+  );
+  const trendRows = [
+    ...latestPriorVitals.values(),
+    ...(latestCurrentVitals ? [latestCurrentVitals] : []),
+  ].sort(
+    (first, second) =>
+      Date.parse(first.recorded_at) - Date.parse(second.recorded_at),
+  );
+  const trends = [
+    ...vitalFields.map(([key, label]) => [key, label] as const),
+    ["bmi", "BMI (kg/m²)"] as const,
+  ]
+    .map(([key, label]) => ({
+      key,
+      label,
+      readings: trendRows.flatMap((row) => {
+        const value = row[key];
+        return value === null
+          ? []
+          : [
+              {
+                id: row.id,
+                measuredAt: row.recorded_at,
+                value,
+                source: vitalSources[row.measurement_source],
+              },
+            ];
+      }),
+    }))
+    .filter(({ readings }) => readings.length >= 2);
   if (vitalRecords?.error)
     throw new Error("Visit observations could not be loaded");
 
@@ -2133,6 +2185,33 @@ export async function CareWorkspace({
                     )}
                 </div>
               ))}
+              <details className="space-y-2 border-t border-border pt-3">
+                <summary className="cursor-pointer font-semibold">
+                  Vitals trends
+                </summary>
+                <p className="text-sm text-muted-foreground">
+                  The latest measurements from this visit and up to five earlier
+                  assigned visits. Trends use recorded values with the same
+                  units.
+                </p>
+                {trends.length ? (
+                  <div className="grid gap-3 xl:grid-cols-2">
+                    {trends.map(({ key, label, readings }) => (
+                      <VitalTrend
+                        key={key}
+                        label={label}
+                        readings={readings}
+                        date={date}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm">
+                    At least two visits with the same measurement are needed to
+                    show a trend.
+                  </p>
+                )}
+              </details>
               {latestPriorVitals.size > 0 && (
                 <section className="space-y-2 border-t border-border pt-3">
                   <h3 className="font-semibold">

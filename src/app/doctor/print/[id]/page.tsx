@@ -1,7 +1,12 @@
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { RecordView, type RecordRow } from "@/app/care/workspace";
+import {
+  hasPrescription,
+  PrescriptionItems,
+  RecordView,
+  type RecordRow,
+} from "@/app/care/workspace";
 import { PrintRecord } from "@/app/care/document-controls";
 
 export const dynamic = "force-dynamic";
@@ -12,8 +17,10 @@ export const metadata = {
 
 export default async function PrintPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ view?: string }>;
 }) {
   const parsed = z.uuid().safeParse((await params).id);
   if (!parsed.success) notFound();
@@ -28,14 +35,35 @@ export default async function PrintPage({
     .maybeSingle();
   if (error) throw new Error("Printable record could not be loaded");
   if (!data) notFound();
+  const recordData = data as RecordRow;
+  const prescriptionOnly = (await searchParams).view === "prescription";
+  if (
+    prescriptionOnly &&
+    (!["approved", "released"].includes(data.status) ||
+      !hasPrescription(recordData))
+  )
+    notFound();
   return (
     <section className="wrap space-y-5 py-10">
-      <h1 className="text-2xl font-bold">MedScribeAI clinical record</h1>
+      <h1 className="text-2xl font-bold">
+        {prescriptionOnly
+          ? "MedScribeAI prescription"
+          : "MedScribeAI clinical record"}
+      </h1>
       <p className="text-sm capitalize">
         {data.status.replaceAll("_", " ")} · Synthetic prototype
       </p>
       <PrintRecord />
-      <RecordView record={data as RecordRow} />
+      {prescriptionOnly ? (
+        <div className="space-y-4">
+          <p className="text-sm">
+            Record version {recordData.version} · Synthetic prototype
+          </p>
+          <PrescriptionItems record={recordData} />
+        </div>
+      ) : (
+        <RecordView record={recordData} />
+      )}
     </section>
   );
 }
