@@ -24,6 +24,19 @@ import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/brand";
 import { saveCare } from "./actions";
 
+const vitalFields = [
+  ["systolic_mmhg", "Systolic pressure (mmHg)", 1, 400, 1],
+  ["diastolic_mmhg", "Diastolic pressure (mmHg)", 1, 400, 1],
+  ["pulse_bpm", "Pulse (beats/min)", 1, 400, 1],
+  ["temperature_c", "Temperature (°C)", 1, 80, 0.1],
+  ["oxygen_percent", "Oxygen saturation (%)", 0, 100, 1],
+  ["respiratory_rate", "Respiratory rate (breaths/min)", 1, 300, 1],
+] as const;
+type VitalRow = { id: string; recorded_at: string } & Record<
+  (typeof vitalFields)[number][0],
+  number | null
+>;
+
 type Route = "reception" | "patient" | "doctor";
 type Context = {
   organization_id: string;
@@ -1085,6 +1098,21 @@ export async function CareWorkspace({
     throw new Error("Visit documentation could not be loaded");
   const intake = intakeResponse?.data as Intake | null;
   const history = (recordResponse?.data ?? []) as RecordRow[];
+  const vitalRecords =
+    route === "doctor" && selected
+      ? await client
+          .from("care_visit_vitals")
+          .select(
+            "id, recorded_at, systolic_mmhg, diastolic_mmhg, pulse_bpm, temperature_c, oxygen_percent, respiratory_rate",
+          )
+          .eq("visit_id", selected.id)
+          .order("recorded_at", { ascending: false })
+          .order("id")
+          .limit(10)
+      : null;
+  if (vitalRecords?.error)
+    throw new Error("Visit observations could not be loaded");
+
   const interviewResult =
     selected && route !== "reception"
       ? await client.rpc("care_interview_history", { visit: selected.id })
@@ -1635,6 +1663,62 @@ export async function CareWorkspace({
               />
             )}
           </section>
+          {["in_consultation", "completed"].includes(selected.status) && (
+            <section className={panel}>
+              <h2 className="font-semibold">Visit vitals</h2>
+              <p className="text-sm text-muted-foreground">
+                Enter measured observations. Blood pressure requires both
+                values.
+              </p>
+              {!history.some((item) =>
+                ["approved", "released"].includes(item.status ?? ""),
+              ) && (
+                <Form
+                  route={route}
+                  action="vitals"
+                  location={location}
+                  visit={selected.id}
+                  label="Save vitals"
+                >
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {vitalFields.map(([name, label, min, max, step]) => (
+                      <label key={name} className="text-sm">
+                        {label}
+                        <input
+                          className={textBox}
+                          name={name}
+                          type="number"
+                          min={min}
+                          max={max}
+                          step={step}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </Form>
+              )}
+              {((vitalRecords?.data ?? []) as VitalRow[]).map((row) => (
+                <div
+                  key={row.id}
+                  className="border-t border-border pt-2 text-sm"
+                >
+                  <p className="font-semibold">
+                    {date.format(new Date(row.recorded_at))}
+                  </p>
+                  <dl className="grid gap-2 sm:grid-cols-2">
+                    {vitalFields
+                      .filter(([key]) => row[key] !== null)
+                      .map(([key, label]) => (
+                        <div key={key}>
+                          <dt>{label}</dt>
+                          <dd>{row[key]}</dd>
+                        </div>
+                      ))}
+                  </dl>
+                </div>
+              ))}
+            </section>
+          )}
           {["in_consultation", "completed"].includes(selected.status) && (
             <section className={panel}>
               <h2 className="font-semibold">Consultation language</h2>

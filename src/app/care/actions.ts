@@ -24,6 +24,7 @@ export async function saveCare(form: FormData) {
       "advance",
       "evidence",
       "consultation-language",
+      "vitals",
     ])
     .parse(form.get("action"));
   const id = (key: string) => uuid.parse(form.get(key));
@@ -153,6 +154,27 @@ export async function saveCare(form: FormData) {
               instructions: text(`instructions-${index}`, 1000),
             })).filter((item) => Object.values(item).some(Boolean)),
           });
+        case "vitals": {
+          const value = (name: string, min: number, max: number, step = 1) => {
+            const raw = form.get(name);
+            if (raw === null || raw === "") return null;
+            return z.coerce
+              .number()
+              .min(min)
+              .max(max)
+              .multipleOf(step)
+              .parse(raw);
+          };
+          return client.rpc("care_record_vitals", {
+            visit: id("visit"),
+            systolic: value("systolic_mmhg", 1, 400),
+            diastolic: value("diastolic_mmhg", 1, 400),
+            pulse: value("pulse_bpm", 1, 400),
+            temperature: value("temperature_c", 1, 80, 0.1),
+            oxygen: value("oxygen_percent", 0, 100),
+            breaths: value("respiratory_rate", 1, 300),
+          });
+        }
         case "consultation-language":
           return client.rpc("care_set_consultation_language", {
             visit: id("visit"),

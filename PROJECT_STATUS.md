@@ -91,3 +91,9 @@ The [legacy inventory](docs/product/LEGACY_MIGRATION_MATRIX.md) and [completion 
 Lint, TypeScript, production build, eight unit tests and 157 pgTAP assertions passed. The first browser run passed eight tests and reached the private-upload step before failing because the local Storage service was unavailable. The supplied hosted Auth endpoint returned HTTP 200, while the public organizations endpoint returned HTTP 404. Those probes did not inspect private data or establish hosted schema readiness.
 
 Restored the local Storage service without resetting the database. All nine Chromium tests then passed with private Storage and synthetic microphone enabled. The cross-role test exercised mixed-language transcript find and clear, private document upload and recording, manual evidence review, approval and patient release.
+
+## Structured visit observations and hosted security preparation
+
+- The written legacy brief is now the reference. Assigned doctors can append measured vitals and see recent measurements on the visit. PostgreSQL validates the data, denies access to patients and other unassigned users, audits writes and blocks further entry once a record has been approved or released.
+- Confirmed the selected host is supabase-beige-horizon for Vercel medscribeai. The endpoint responded with an unauthenticated 401. Hosted schema, credentials and access were not verified. Published the credential remediation procedure. No hosted keys, migrations or deployment settings were changed.
+- Local PostgreSQL verification passed 161 assertions.

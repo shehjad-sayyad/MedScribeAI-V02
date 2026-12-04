@@ -422,6 +422,22 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         .click();
       await expect(doctor.getByText("Synthetic complaint")).toBeVisible();
       await doctor.getByRole("button", { name: "Start consultation" }).click();
+      await doctor.locator('input[name="temperature_c"]').fill("36.8");
+      await doctor.getByRole("button", { name: "Save vitals" }).click();
+      await expect(doctor.getByText("36.8", { exact: true })).toBeVisible();
+      await captureP0(
+        doctor,
+        doctor
+          .locator("section")
+          .filter({
+            has: doctor.getByRole("heading", {
+              name: "Visit vitals",
+              exact: true,
+            }),
+          }),
+        "visit-vitals",
+      );
+
       if (process.env.E2E_CARE_STORAGE === "true") {
         const report = doctor.getByRole("link", { name: /^Download report/ });
         await expect(report).toBeVisible();

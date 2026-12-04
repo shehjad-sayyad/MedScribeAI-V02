@@ -23,3 +23,5 @@ Priority 0 starts with manual evidence review, existing multilingual intake and 
 | Claim evidence | Exact intake-field snapshots, transcript spans, and same-visit private document references with optional clinician-entered PDF page number. Decisions retain the record revision; correction requires a saved replacement. | PDF page-count verification, range highlighting, multiple sources per decision, historical encounter and audio timestamp citations. |
 
 The doctor draft also displays a deterministic presence checklist for SOAP sections, intake and current-revision claim reviews. Prescription and consent-specific status, longitudinal history expansion, feedback governance and cross-document comparison remain open.
+
+Visit vitals extend the longitudinal foundation with structured observations for the selected visit. Cross-visit comparison and patient-facing release of structured vitals remain open.

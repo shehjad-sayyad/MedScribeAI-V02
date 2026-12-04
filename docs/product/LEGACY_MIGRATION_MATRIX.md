@@ -1,10 +1,10 @@
 # MedScribe Lite migration matrix
 
-This inventory uses the supplied feature brief and the source at the verified main baseline. The legacy screenshot ZIP was unavailable.
+This inventory uses the supplied feature brief and the source at the verified main baseline. The written brief is the approved legacy reference.
 
 | Legacy feature | Current implementation | Remaining |
 | --- | --- | --- |
-| Encounter context | Assigned visit, intake, demographics, prior encounters | Broader vitals and structured observations |
+| Encounter context | Assigned visit, intake, demographics, prior encounters | Structured vitals are recorded per visit. Broader longitudinal observations remain. |
 | Audio | Existing consented recording and private playback/download | Existing-file upload workflow and hosted size verification |
 | Transcript | Internal manual edit, find, select, copy, clear and counts | Structured speaker editing, timestamps and explicit original/corrected comparison |
 | SOAP and prescriptions | Versioned manual draft, clinician review, release, and separate optional strength and route | Autosave, independent review and richer prescription controls |

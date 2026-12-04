@@ -113,3 +113,5 @@ A public HTTPS deployment is pending provider access. The local application uses
 ### Non-AI workstation checkpoint
 
 The Doctor workspace includes internal transcript editing with counts, exact-text find and selection, clipboard copy, and confirmed clearing. Use **Save draft** to persist changes. Prescriptions support optional strength and route per medication. See the [completion matrix](docs/product/FINAL_COMPLETION_MATRIX.md) for scope and remaining work.
+
+Assigned clinicians can record structured vitals on an active encounter. The visit shows recent observations, while database authorization keeps them internal to the assigned clinician. See the [hosted credential remediation guide](docs/deployment/RELEASE_SETUP.md#confirmed-hosted-backend-and-credential-remediation) before connecting the confirmed hosted project.
