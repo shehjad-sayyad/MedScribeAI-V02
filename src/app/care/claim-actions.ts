@@ -44,10 +44,30 @@ export async function saveClaim(form: FormData) {
             .parse(form.get("decision")),
           kind:
             z
-              .enum(["", "intake", "transcript", "document"])
+              .enum([
+                "",
+                "intake",
+                "transcript",
+                "document",
+                "segment",
+                "audio",
+              ])
               .parse(form.get("kind")) || null,
-          locator: text("locator", 500) || null,
-          start_at: integer("start"),
+          locator:
+            (form.get("kind") === "segment"
+              ? text("segment", 500)
+              : form.get("kind") === "audio"
+                ? text("recording", 500)
+                : text("locator", 500)) || null,
+          start_at:
+            form.get("kind") === "audio" && text("seconds", 5)
+              ? z.coerce
+                  .number()
+                  .int()
+                  .min(0)
+                  .max(86400)
+                  .parse(form.get("seconds"))
+              : integer("start"),
           span_size: integer("length"),
           page_number: integer("page"),
           correction_text: text("correction", 1000) || null,

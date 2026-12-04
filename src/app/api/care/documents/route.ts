@@ -111,11 +111,14 @@ export async function GET(request: Request) {
   const { data, error } = await client.storage.from(bucket).download(path.data);
   if (error || !data) return new Response(null, { status: 404 });
   const filename = path.data.split("/").at(-1);
+  const audio =
+    path.data.endsWith(".webm") &&
+    new URL(request.url).searchParams.get("play") === "1";
   return new Response(data, {
     headers: {
       "Cache-Control": "private, no-store",
-      "Content-Type": "application/octet-stream",
-      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Type": audio ? "audio/webm" : "application/octet-stream",
+      "Content-Disposition": `${audio ? "inline" : "attachment"}; filename="${filename}"`,
       "X-Content-Type-Options": "nosniff",
     },
   });

@@ -170,3 +170,9 @@ The Doctor encounter now shows trends across measurements from the selected visi
 The printable record routes now offer a prescription-only view. The assigned doctor can print an approved or released prescription. The patient can print after record release using the existing release authorization. The layouts display medications without SOAP content. Configurable medication limits remain open.
 
 Lint, strict TypeScript, production build, 10 unit tests, 210 pgTAP assertions and 10 Playwright tests passed. The browser verified prescription-only output for the assigned doctor and released patient, PDF generation, reception denial and the vitals empty state. Component tests cover the trend table and equal values. The production dependency audit reported zero known vulnerabilities.
+
+## Transcript segment and recording citations
+
+Clinical claim decisions can cite a saved transcript segment revision or a same-visit WebM recording with a manually entered offset. The decision stores the segment text as it existed in the cited revision. The reviewer sees the cited evidence and can play an authorized recording from its offset while the assignment is active. Closing or reassigning the review removes reviewer-specific Storage access. The recording offset is clinician-entered and limited to 24 hours. The application does not measure the referenced file's duration or generate transcripts.
+
+Local lint, TypeScript, production build, 10 unit tests, 217 pgTAP assertions and 10 Playwright tests passed. The new citation authorization is covered at the database boundary. Browser verification of the new offset control remains open.

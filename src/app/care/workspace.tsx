@@ -712,6 +712,7 @@ function DoctorRecord({
   evidence,
   claims,
   documents,
+  segments,
   cosignCandidates,
   cosignHistory,
   assignment,
@@ -724,6 +725,7 @@ function DoctorRecord({
   evidence: EvidenceReview[];
   claims: Claim[];
   documents: Attachment[];
+  segments: TranscriptSegment[];
   cosignCandidates: CosignCandidate[];
   cosignHistory: CosignHistory[];
   assignment?: AssignmentDetails;
@@ -871,6 +873,7 @@ function DoctorRecord({
           draft={record.status === "draft"}
           claims={claims}
           documents={documents}
+          segments={segments}
         />
       )}
       {record?.status === "draft" && (
@@ -1598,7 +1601,7 @@ export async function CareWorkspace({
       ? await client
           .from("care_claims")
           .select(
-            "id,section,claim_text,care_claim_reviews(id,revision,decision,source_kind,source_locator,source_excerpt,correction,document_page,note,reviewed_at)",
+            "id,section,claim_text,care_claim_reviews(id,revision,decision,source_kind,source_locator,source_excerpt,correction,document_page,span_start,note,reviewed_at)",
           )
           .eq("record_id", history[0].id)
           .order("created_at")
@@ -2392,6 +2395,7 @@ export async function CareWorkspace({
                 evidence={(evidenceResponse?.data ?? []) as EvidenceReview[]}
                 claims={(claimResponse?.data ?? []) as Claim[]}
                 documents={attachments}
+                segments={transcriptSegments}
                 cosignCandidates={
                   (candidateResponse?.data ?? []) as CosignCandidate[]
                 }

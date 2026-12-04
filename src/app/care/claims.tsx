@@ -1,3 +1,4 @@
+import { CitedAudio } from "./cited-audio";
 import { saveClaim } from "./claim-actions";
 
 type Review = {
@@ -9,6 +10,7 @@ type Review = {
   source_excerpt: string | null;
   correction: string | null;
   document_page: number | null;
+  span_start: number | null;
   note: string;
   reviewed_at: string;
 };
@@ -28,6 +30,7 @@ export function ClinicalClaims({
   draft,
   claims,
   documents,
+  segments,
 }: {
   branch: string;
   visit: string;
@@ -36,6 +39,7 @@ export function ClinicalClaims({
   draft: boolean;
   claims: Claim[];
   documents: { path: string; category: string }[];
+  segments: { position: number; revision: number; speaker: string }[];
 }) {
   const context = (
     <>
@@ -125,6 +129,8 @@ export function ClinicalClaims({
                     <option value="intake">Intake field</option>
                     <option value="transcript">Transcript span</option>
                     <option value="document">Private document</option>
+                    <option value="segment">Transcript segment revision</option>
+                    <option value="audio">Recording timestamp</option>
                   </select>
                 </label>
                 <label className="text-sm sm:col-span-2">
@@ -162,6 +168,40 @@ export function ClinicalClaims({
                   medications and duration. Use a visit document path for
                   document citations.
                 </p>
+                <label className="text-sm">
+                  Transcript segment revision
+                  <select name="segment" className="field">
+                    <option value="">Select a segment</option>
+                    {segments.map(({ position, revision, speaker }) => (
+                      <option key={position} value={`${position}:${revision}`}>
+                        Segment {position} · revision {revision} · {speaker}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-sm">
+                  Private recording
+                  <select name="recording" className="field">
+                    <option value="">Select a recording</option>
+                    {documents
+                      .filter(({ category }) => category === "recording")
+                      .map(({ path }, index) => (
+                        <option key={path} value={path}>
+                          Recording {index + 1}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label className="text-sm">
+                  Recording offset (seconds)
+                  <input
+                    type="number"
+                    min="0"
+                    max="86400"
+                    name="seconds"
+                    className="field"
+                  />
+                </label>
                 <label className="text-sm">
                   Transcript start (first character = 1)
                   <input type="number" min="1" name="start" className="field" />
@@ -218,6 +258,14 @@ export function ClinicalClaims({
                     Download cited document
                   </a>
                 )}
+                {review.source_kind === "audio" &&
+                  review.source_locator &&
+                  review.span_start !== null && (
+                    <CitedAudio
+                      path={review.source_locator}
+                      seconds={review.span_start}
+                    />
+                  )}
                 {review.source_excerpt && (
                   <blockquote className="whitespace-pre-wrap break-words border-l-2 border-primary pl-2">
                     {review.source_excerpt}

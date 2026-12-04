@@ -128,3 +128,9 @@ Task 04 adds prescription-only print views in the existing Doctor and Patient pr
 Continue with Task 02 audio timestamp citations and segment-level evidence linking, then Task 03 server revision comparison and conflict resolution. Tasks 08 and 04 remain partial until their remaining acceptance requirements are met.
 
 Local lint, strict TypeScript, production build, 10 unit tests, 210 pgTAP assertions and 10 Playwright tests passed. Browser coverage includes prescription PDF generation, patient release and reception denial. The vitals trend table and flat values are covered by component tests. Fresh responsive screenshots and final acceptance remain open.
+
+## Segment and recording citation checkpoint
+
+Tasks 02, 10 and 20 now include claim citations to an exact transcript segment revision and same-visit WebM recording offset. Migration `20261204004500_segment_audio_citations.sql` validates scope, snapshots cited text and reuses pending-review Storage authorization. PostgreSQL tests verify historical segment snapshots, zero-second offsets, cited-object scoping and reassignment revocation. Playback timing across browsers and responsive screenshots remain open. Continue with Task 03 conflict comparison and resolution, Task 08 date filters and Task 04 configurable prescription limits.
+
+Local lint, TypeScript, build, 10 unit tests, 217 pgTAP assertions and 10 Playwright tests passed.

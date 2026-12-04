@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(132);
+select plan(139);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
@@ -118,11 +118,17 @@ insert into auth.sessions(id,user_id) values
  ('c6000000-0000-4000-8000-000000000007','c1000000-0000-4000-8000-000000000007');
 insert into storage.objects(bucket_id,name) values
  ('care-private',current_setting('care_test.visit')||'/patient/report/c5000000-0000-4000-8000-000000000001.pdf'),
- ('care-private',current_setting('care_test.visit')||'/patient/report/c5000000-0000-4000-8000-000000000002.pdf');
+ ('care-private',current_setting('care_test.visit')||'/patient/report/c5000000-0000-4000-8000-000000000002.pdf'),
+ ('care-private',current_setting('care_test.visit')||'/audio/recording/c5000000-0000-4000-8000-000000000003.webm');
 set local role authenticated;
 select lives_ok($$select care_decide_claim(current_setting('care_test.claim')::uuid,(select revision from care_records),
  'corrected','document',current_setting('care_test.visit')||'/patient/report/c5000000-0000-4000-8000-000000000001.pdf',
  null,null,2,'Revised synthetic statement','Synthetic cited report')$$,'author cites the exact private report');
+select lives_ok($$select care_register_claim(current_setting('care_test.record')::uuid,(select revision from care_records),'objective','Synthetic objective')$$,'author registers a claim for recording evidence');
+select set_config('care_test.audio_claim',(select id::text from care_claims where section='objective'),true) as audio_claim \gset
+select throws_ok($$select care_decide_claim(current_setting('care_test.audio_claim')::uuid,(select revision from care_records),'supported','segment','1:999',null,null,null,null,'')$$,'23514',null,'unknown segment version is rejected');
+select lives_ok($$select care_decide_claim(current_setting('care_test.audio_claim')::uuid,(select revision from care_records),'supported','segment','1:1',null,null,null,null,'')$$,'author cites an exact historical segment version');
+select lives_ok($$select care_decide_claim(current_setting('care_test.audio_claim')::uuid,(select revision from care_records),'supported','audio',current_setting('care_test.visit')||'/audio/recording/c5000000-0000-4000-8000-000000000003.webm',0,null,null,null,'')$$,'author cites a recording offset of zero');
 select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'23514','Clinic requires an independent reviewer','required co-sign prevents self review');
 select lives_ok($$select care_submit_cosign(current_setting('care_test.record')::uuid,(select revision from care_records),'c1000000-0000-4000-8000-000000000006')$$,'author submits to independent reviewer');
 select throws_ok($$select care_save_transcript_segment(current_setting('care_test.visit')::uuid,1,2,'patient',12,'','late correction')$$,'23514',null,'pending review freezes transcript revisions');
@@ -136,9 +142,11 @@ select is((select count(*) from care_transcript_segments),0::bigint,'review assi
 select set_config('care_test.cosign_task',(select task_id::text from care_cosign_inbox()),true) as cosign_task \gset
 select set_config('care_test.cosign_revision',(select revision::text from care_cosign_inbox()),true) as cosign_revision \gset
 select ok(exists(select 1 from care_cosign_evidence(current_setting('care_test.cosign_task')::uuid) where source_excerpt='Synthetic complaint'),'assigned reviewer can read the exact intake citation');
-select is((select page_number from care_cosign_cited_documents(current_setting('care_test.cosign_task')::uuid)),2,'assigned reviewer sees the cited PDF page reference');
+select ok(exists(select 1 from care_cosign_evidence(current_setting('care_test.cosign_task')::uuid) where source_kind='segment' and source_reference='1:1' and source_excerpt='Synthetic नमस्कार'),'reviewer sees the original segment revision snapshot');
+select ok(exists(select 1 from care_cosign_evidence(current_setting('care_test.cosign_task')::uuid) where source_kind='audio' and span_start=0 and source_reference like '%.webm'),'reviewer receives the cited audio timestamp');
+select is((select page_number from care_cosign_cited_documents(current_setting('care_test.cosign_task')::uuid) where page_number is not null),2,'assigned reviewer sees the cited PDF page reference');
 set local request.jwt.claims='{"session_id":"c6000000-0000-4000-8000-000000000006"}';
-select is((select count(*) from storage.objects where bucket_id='care-private'),1::bigint,'reviewer storage policy exposes only the cited object');
+select is((select count(*) from storage.objects where bucket_id='care-private'),2::bigint,'reviewer storage policy exposes only cited objects');
 select throws_ok($$select care_reassign_cosign(current_setting('care_test.record')::uuid,current_setting('care_test.cosign_revision')::integer,'c1000000-0000-4000-8000-000000000006','c1000000-0000-4000-8000-000000000007','Unauthorized attempt')$$,'42501',null,'reviewer cannot reassign the authors task');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
 select lives_ok($$select care_reassign_cosign(current_setting('care_test.record')::uuid,current_setting('care_test.cosign_revision')::integer,'c1000000-0000-4000-8000-000000000006','c1000000-0000-4000-8000-000000000007','Original clinician unavailable')$$,'author reassigns the exact submitted revision');
@@ -150,11 +158,12 @@ set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000007';
 select is((select count(*) from care_notifications where event='Independent clinical review assigned'),1::bigint,'new reviewer receives a minimal in-app notice');
 select ok(exists(select 1 from care_cosign_evidence(current_setting('care_test.cosign_task')::uuid) where correction='Revised synthetic statement'),'replacement sees correction history for the assigned record');
 set local request.jwt.claims='{"session_id":"c6000000-0000-4000-8000-000000000007"}';
-select is((select count(*) from storage.objects where bucket_id='care-private'),1::bigint,'replacement reviewer can read exactly the cited object');
+select is((select count(*) from storage.objects where bucket_id='care-private'),2::bigint,'replacement reviewer can read exactly the cited objects');
 select throws_ok($$select care_decide_cosign((select task_id from care_cosign_inbox()),1,'approved',null)$$,'42501',null,'reviewer cannot approve stale revision');
 select lives_ok($$select care_decide_cosign((select task_id from care_cosign_inbox()),(select revision from care_cosign_inbox()),'changes_requested','Please review the synthetic correction')$$,'reviewer can request changes');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
 select lives_ok($$select care_decide_claim(current_setting('care_test.claim')::uuid,(select revision from care_records),'corrected','intake','complaint',null,null,null,'Revised synthetic statement','Verified after changes requested')$$,'author rechecks edited revision');
+select lives_ok($$select care_decide_claim(current_setting('care_test.audio_claim')::uuid,(select revision from care_records),'supported','segment','1:2',null,null,null,null,'')$$,'author rechecks the objective claim against a corrected segment');
 select lives_ok($$select care_submit_cosign(current_setting('care_test.record')::uuid,(select revision from care_records),'c1000000-0000-4000-8000-000000000006')$$,'author resubmits for independent review');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000006';
 select lives_ok($$select care_decide_cosign((select task_id from care_cosign_inbox()),(select revision from care_cosign_inbox()),'approved','Synthetic reviewed')$$,'independent doctor co-signs the resubmitted version');

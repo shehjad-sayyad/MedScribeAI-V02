@@ -1,3 +1,4 @@
+import { CitedAudio } from "@/app/care/cited-audio";
 import Link from "next/link";
 import { z } from "zod";
 import { notFound, redirect } from "next/navigation";
@@ -163,12 +164,24 @@ export default async function Page({
                   </p>
                   {item.source_kind && (
                     <p>
-                      {item.source_kind} {item.source_reference}{" "}
+                      {item.source_kind}{" "}
+                      {item.source_kind !== "audio" && item.source_reference}{" "}
                       {item.document_page && `· Page ${item.document_page}`}
-                      {item.span_start &&
+                      {item.source_kind === "transcript" &&
+                        item.span_start !== null &&
                         ` · Transcript span at ${item.span_start}, length ${item.span_length}`}
                     </p>
                   )}
+                  {item.source_kind === "audio" &&
+                    item.span_start !== null &&
+                    (item.source_reference ? (
+                      <CitedAudio
+                        path={item.source_reference}
+                        seconds={item.span_start}
+                      />
+                    ) : (
+                      <p>Recording offset {item.span_start}s</p>
+                    ))}
                   {item.source_excerpt && (
                     <blockquote className="whitespace-pre-wrap break-words border-l-2 border-primary pl-3">
                       {item.source_excerpt}
