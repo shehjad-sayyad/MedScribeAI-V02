@@ -1,3 +1,4 @@
+import { saveCosignPolicy } from "../actions";
 import { Closures } from "../closures";
 import { ManagedRecords } from "../managed-records";
 import { Brand } from "@/components/brand";
@@ -133,7 +134,7 @@ export default async function Page({
     client
       .from("organizations")
       .select(
-        "name,status,clinic_email,clinic_phone,clinic_brand,clinic_timezone",
+        "name,status,clinic_email,clinic_phone,clinic_brand,clinic_timezone,clinical_cosign_required",
       )
       .eq("id", organization)
       .single(),
@@ -290,6 +291,23 @@ export default async function Page({
               </p>
             )}
           </div>
+        )}
+        {section === "settings" && (
+          <section className="brand-panel p-4">
+            <h2 className="font-semibold">Independent clinical review</h2>
+            <form action={saveCosignPolicy} className="mt-3 space-y-3">
+              <input type="hidden" name="organization" value={organization} />
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="required"
+                  defaultChecked={profile.data.clinical_cosign_required}
+                />
+                Require an independent co-sign on new submissions
+              </label>
+              <button className="button">Save review policy</button>
+            </form>
+          </section>
         )}
         {(section === "organization" || section === "settings") && (
           <ClinicForm section="organization" organization={organization}>

@@ -27,3 +27,5 @@ The doctor draft also displays a deterministic presence checklist for SOAP secti
 Visit vitals extend the longitudinal foundation with structured observations for the selected visit. Cross-visit comparison and patient-facing release of structured vitals remain open.
 
 The clinical documentation foundation now persists timed edits to existing drafts using the same revision guard as manual saves. Evidence reviews remain revision-specific. Save the draft explicitly to refresh the review panel before continuing.
+
+Independent clinical co-sign adds a revision-specific human approval path to the clinical verification and documentation quality foundations. It gates approval of assigned submissions, preserves history, and uses controlled reviewer access. Broader feedback exports and document intelligence remain separate work.

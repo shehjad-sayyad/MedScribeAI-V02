@@ -121,3 +121,9 @@ Assigned clinicians can record structured vitals on an active encounter. The vis
 Create a clinical draft explicitly with **Save draft**. Subsequent SOAP, transcript, and prescription form edits autosave after a short pause. The editor shows save state, the last successful save time, and retry for failures. Use **Save draft** to refresh the review panel before opening a new review. Autosave is revision-checked and excludes approved records, released records, and amendment creation.
 
 Unsaved entries stay in the current tab. Keep the tab open if a network error or revision conflict occurs. Conflicting writes are rejected, and the app does not persist unsaved clinical data in browser storage.
+
+### Independent clinical review
+
+Clinic administrators can require a co-sign for new submissions in **Clinic → Settings**. Authors can assign an eligible clinician from the same branch. The reviewer opens **Doctor → Pending independent reviews** to review the saved SOAP and prescriptions for the assigned revision, then co-signs or requests changes with a comment. The author can revise and resubmit after a change request. Release continues through the existing authorized workflow.
+
+The reviewer receives a limited projection of the assigned draft and does not receive direct chart, transcript or document access through this feature. The clinic policy applies when a draft enters review. Existing submissions keep their approval path, including an assigned co-sign if one was requested. Co-signing is an internal approval.

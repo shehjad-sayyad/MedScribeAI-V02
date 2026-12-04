@@ -1,13 +1,14 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(87);
+select plan(96);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
  ('c1000000-0000-4000-8000-000000000002','care-doctor@example.test',now()),
  ('c1000000-0000-4000-8000-000000000003','care-patient@example.test',now()),
- ('c1000000-0000-4000-8000-000000000004','care-outsider@example.test',now());
+ ('c1000000-0000-4000-8000-000000000004','care-outsider@example.test',now()),
+ ('c1000000-0000-4000-8000-000000000006','care-reviewer@example.test',now());
 insert into organizations(id,name) values ('c2000000-0000-4000-8000-000000000001','Synthetic Care Test'),('c2000000-0000-4000-8000-000000000002','Other Care Test');
 insert into clinic_branches(id,organization_id,name) values
  ('c3000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001','Synthetic Care Branch'),
@@ -18,6 +19,9 @@ insert into organization_roles(id,organization_id,name) values
 insert into organization_memberships(organization_id,user_id,role_id,branch_id) values
  ('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000001','c4000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000001'),
  ('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000002','c4000000-0000-4000-8000-000000000002','c3000000-0000-4000-8000-000000000001');
+
+insert into organization_memberships(organization_id,user_id,role_id,branch_id)
+values ('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000006','c4000000-0000-4000-8000-000000000002','c3000000-0000-4000-8000-000000000001');
 
 set local role authenticated;
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
@@ -78,11 +82,25 @@ select lives_ok($$select care_decide_claim(current_setting('care_test.claim')::u
 select lives_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'Revised synthetic statement','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript',(select medications from care_records))$$,'clinician corrects a saved draft');
 select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'23514','Resolve registered claims against the current draft before review','old decision cannot be carried forward after edit');
 select lives_ok($$select care_decide_claim(current_setting('care_test.claim')::uuid,(select revision from care_records),'corrected','intake','complaint',null,null,null,'Revised synthetic statement','Synthetic correction')$$,'clinician records exact replacement with correction provenance');
-select lives_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'doctor submits the note for review');
+reset role;
+update organizations set clinical_cosign_required=true where id='c2000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'23514','Clinic requires an independent reviewer','required co-sign prevents self review');
+select lives_ok($$select care_submit_cosign(current_setting('care_test.record')::uuid,(select revision from care_records),'c1000000-0000-4000-8000-000000000006')$$,'author submits to independent reviewer');
+select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'approved')$$,'42501','Independent approval required','author cannot approve their assigned co-sign');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
-select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'approved')$$,'42501',null,'reception cannot approve clinical records');
+select is((select count(*) from care_cosign_inbox()),0::bigint,'reception cannot see the review queue');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000006';
+select is((select count(*) from care_cosign_inbox()),1::bigint,'assigned reviewer can see the saved review projection');
+select is((select count(*) from care_records),0::bigint,'reviewer cannot access the underlying care record directly');
+select throws_ok($$select care_decide_cosign((select task_id from care_cosign_inbox()),1,'approved',null)$$,'42501',null,'reviewer cannot approve stale revision');
+select lives_ok($$select care_decide_cosign((select task_id from care_cosign_inbox()),(select revision from care_cosign_inbox()),'changes_requested','Please review the synthetic correction')$$,'reviewer can request changes');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
-select lives_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'approved')$$,'assigned doctor approves');
+select lives_ok($$select care_decide_claim(current_setting('care_test.claim')::uuid,(select revision from care_records),'corrected','intake','complaint',null,null,null,'Revised synthetic statement','Verified after changes requested')$$,'author rechecks edited revision');
+select lives_ok($$select care_submit_cosign(current_setting('care_test.record')::uuid,(select revision from care_records),'c1000000-0000-4000-8000-000000000006')$$,'author resubmits for independent review');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000006';
+select lives_ok($$select care_decide_cosign((select task_id from care_cosign_inbox()),(select revision from care_cosign_inbox()),'approved','Synthetic reviewed')$$,'independent doctor co-signs the resubmitted version');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
 select lives_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'released')$$,'assigned doctor releases approved note');
 select throws_ok($$select care_autosave_draft(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'','','','','','[]')$$,'23514','Autosave requires an existing draft','autosave cannot create amendments');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
@@ -127,6 +145,7 @@ insert into organization_memberships(organization_id,user_id,role_id)
 values('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000005','c4000000-0000-4000-8000-000000000005');
 set local role authenticated;
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000005';
+select lives_ok($$select care_set_cosign_policy('c2000000-0000-4000-8000-000000000001',false)$$,'clinic admin can update and audit co-sign policy');
 select lives_ok($$select save_clinical_template('c2000000-0000-4000-8000-000000000001',null,'Synthetic follow-up','Record synthetic history.',true)$$,'clinic admin creates template');
 select lives_ok($$select save_clinic_billing('c2000000-0000-4000-8000-000000000001',null,'Synthetic ledger reference',1200,'INR','open')$$,'clinic admin creates manual ledger entry');
 select lives_ok($$select save_clinic_billing('c2000000-0000-4000-8000-000000000001',(select id from clinic_billing_records where reference='Synthetic ledger reference'),'Synthetic ledger reference',1200,'INR','settled')$$,'clinic admin settles the entry');

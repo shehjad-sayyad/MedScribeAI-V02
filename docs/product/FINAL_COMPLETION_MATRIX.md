@@ -13,3 +13,7 @@
 ### Draft persistence checkpoint
 
 Existing clinical drafts now support debounced server autosave for SOAP, internal transcript and prescription fields. A database transaction enforces the expected revision, draft-only status and assigned-doctor access. First save and amendment creation remain explicit. Multi-tab conflicts retain unsaved form input in the current tab. Independent review, cross-document comparison and waitlist remain open.
+
+### Independent co-sign checkpoint
+
+Clinic settings, same-branch reviewer assignment, pending review inbox, revision-bound approval, change requests, resubmission and author-visible review history are implemented locally. The assigned reviewer receives a limited note and prescription projection. Reviewer substitution on a pending task and reviewer-side source browsing remain open. The policy applies to new submissions.

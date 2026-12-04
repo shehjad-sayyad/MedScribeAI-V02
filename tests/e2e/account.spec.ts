@@ -292,6 +292,23 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         })
         .toBe(true);
     }
+    const reviewerEmail = `synthetic-${randomUUID()}@example.test`;
+    await page.getByLabel("Invitee email").fill(reviewerEmail);
+    await page.locator('select[name="role"]').selectOption({ label: "DOCTOR" });
+    await page
+      .locator('select[name="branch"]')
+      .selectOption({ label: "Synthetic Main Branch" });
+    await page.getByRole("button", { name: "Invite staff" }).click();
+    await expect(
+      page.getByText(`${reviewerEmail} · DOCTOR · pending`),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
+    await page
+      .getByLabel("Require an independent co-sign on new submissions")
+      .check();
+    await page.getByRole("button", { name: "Save review policy" }).click();
+    await expect(page.getByRole("status")).toContainText("Changes saved.");
+    await page.getByRole("link", { name: "Invitations", exact: true }).click();
     const receptionEmail = `synthetic-${randomUUID()}@example.test`;
     await page.getByLabel("Invitee email").fill(receptionEmail);
     await page
@@ -305,10 +322,18 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       page.getByText(`${receptionEmail} · RECEPTIONIST · pending`),
     ).toBeVisible();
     const staffContext = await browser.newContext({ baseURL });
+    const reviewerContext = await browser.newContext({ baseURL });
     const receptionContext = await browser.newContext({ baseURL });
     const patientContext = await browser.newContext({ baseURL });
     try {
       const doctor = await staffContext.newPage();
+      const reviewer = await reviewerContext.newPage();
+      await startAccount(reviewer, request, reviewerEmail, randomUUID());
+      await reviewer.getByRole("button", { name: "Accept invitation" }).click();
+      await expect(
+        reviewer.getByText(`${organization} · DOCTOR`),
+      ).toBeVisible();
+
       const desk = await receptionContext.newPage();
       const patient = await patientContext.newPage();
       const patientEmail = `synthetic-${randomUUID()}@example.test`;
@@ -559,8 +584,26 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         doctor.locator("#clinical-claims"),
         "clinical-claims",
       );
-      await doctor.getByRole("button", { name: "Submit for review" }).click();
-      await doctor.getByRole("button", { name: "Approve record" }).click();
+      await doctor
+        .locator('select[name="reviewer"]')
+        .selectOption({ index: 1 });
+      await doctor
+        .getByRole("button", { name: "Assign independent review" })
+        .click();
+      await expect(doctor.getByText(/Pending review/)).toBeVisible();
+      await expect(
+        doctor.getByRole("button", { name: "Approve record" }),
+      ).toHaveCount(0);
+      await reviewer.goto("/doctor/reviews");
+      await expect(
+        reviewer.getByText("Synthetic Assessment", { exact: true }),
+      ).toBeVisible();
+      await reviewer
+        .getByLabel("Review comment")
+        .fill("Synthetic independent review complete.");
+      await reviewer.getByRole("button", { name: "Co-sign record" }).click();
+      await expect(reviewer.getByText("Review decision saved.")).toBeVisible();
+      await doctor.reload();
       await doctor.getByRole("button", { name: "Release to patient" }).click();
       await expect(doctor.getByText("released", { exact: true })).toBeVisible();
       const printable = await doctor
@@ -694,6 +737,7 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await admin.goto("/platform/organizations");
     } finally {
       await staffContext.close();
+      await reviewerContext.close();
       await receptionContext.close();
       await patientContext.close();
     }

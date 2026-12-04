@@ -155,3 +155,17 @@ async function notifyClinicInvite(email: string) {
     return false;
   }
 }
+
+export async function saveCosignPolicy(form: FormData) {
+  const target = uuid.parse(form.get("organization"));
+  const client = await createClient();
+  if (!client || !(await client.auth.getUser()).data.user) redirect("/login");
+  const { error } = await client.rpc("care_set_cosign_policy", {
+    target,
+    required: form.get("required") === "on",
+  });
+  revalidatePath("/clinic", "layout");
+  redirect(
+    `/clinic/settings?organization=${target}&result=${error ? "failed" : "saved"}`,
+  );
+}

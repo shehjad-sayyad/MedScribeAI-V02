@@ -107,3 +107,9 @@ Lint, TypeScript, production build, eight unit tests and nine Playwright tests p
 - Local lint, strict TypeScript, production build, 8 unit tests and 165 PostgreSQL assertions passed. The PostgreSQL suite includes a successful autosave, a stale concurrent revision, an unauthorized patient and an attempt after release.
 - Hosted work remains gated by rotation of the exposed credentials, current authorized access, backup and explicit authorization for the hosted migration. No merge to main or hosted configuration change was made.
 - All 9 Playwright tests passed with local private Storage enabled. The synthetic Doctor flow verifies an autosaved SOAP edit after reload before completing evidence review and patient release.
+
+## Independent clinical co-sign
+
+- Added clinic-level policy, same-branch independent reviewer assignment, restricted reviewer preview, change requests, resubmission and approval. The database prevents the author from approving an assigned co-sign and prevents stale reviewer decisions.
+- Local PostgreSQL verification passed 174 assertions including policy enforcement, scoped reviewer visibility, separation of duties, change requests, resubmission and release. Hosted operations remain deferred under the updated brief.
+- Lint, strict TypeScript, production build, 8 unit tests and all 9 Playwright tests passed. The cross-role browser test verifies saving the clinic setting, inviting a separate reviewer, assigning the saved revision, co-signing, and releasing the record to the patient.

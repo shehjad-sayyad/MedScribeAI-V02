@@ -534,6 +534,12 @@ type EvidenceReview = {
   reviewed_at: string;
 };
 
+type CosignHistory = {
+  revision: number;
+  decision: string | null;
+  review_comment: string | null;
+};
+type CosignCandidate = { id: string; name: string };
 function DoctorRecord({
   location,
   visit,
@@ -543,6 +549,8 @@ function DoctorRecord({
   evidence,
   claims,
   documents,
+  cosignCandidates,
+  cosignHistory,
 }: {
   location: Context;
   visit: Visit;
@@ -552,6 +560,8 @@ function DoctorRecord({
   evidence: EvidenceReview[];
   claims: Claim[];
   documents: Attachment[];
+  cosignCandidates: CosignCandidate[];
+  cosignHistory: CosignHistory[];
 }) {
   const next =
     record?.status === "draft"
@@ -719,19 +729,62 @@ function DoctorRecord({
           </ul>
         </section>
       )}
-      {next && record && (
+      {cosignHistory.length > 0 && (
+        <section className="space-y-2 border-t border-border pt-3">
+          <h3 className="font-semibold">Independent review history</h3>
+          <ul className="space-y-2 text-sm">
+            {cosignHistory.map((item) => (
+              <li key={item.revision}>
+                Revision {item.revision} ·{" "}
+                {item.decision?.replaceAll("_", " ") ?? "Pending review"}
+                {item.review_comment && (
+                  <p className="whitespace-pre-wrap break-words">
+                    {item.review_comment}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {record?.status === "draft" && cosignCandidates.length > 0 && (
         <Form
           route="doctor"
-          action="advance"
+          action="cosign-submit"
           location={location}
           visit={visit.id}
-          label={labels[next]}
+          label="Assign independent review"
         >
-          <input type="hidden" name="next" value={next} />
           <input type="hidden" name="record" value={record.id} />
           <input type="hidden" name="revision" value={record.revision} />
+          <Select
+            name="reviewer"
+            label="Independent reviewer"
+            options={cosignCandidates}
+          />
         </Form>
       )}
+      {next &&
+        record &&
+        !(
+          next === "approved" &&
+          cosignHistory.some(
+            (item) =>
+              item.revision === record.revision && item.decision === null,
+          )
+        ) && (
+          <Form
+            route="doctor"
+            action="advance"
+            location={location}
+            visit={visit.id}
+            label={labels[next]}
+          >
+            <input type="hidden" name="next" value={next} />
+            <input type="hidden" name="record" value={record.id} />
+            <input type="hidden" name="revision" value={record.revision} />
+          </Form>
+        )}
       {record?.status !== "in_review" && (
         <details open={!record || record.status === "draft"}>
           <summary className="cursor-pointer font-semibold">
@@ -1108,6 +1161,18 @@ export async function CareWorkspace({
     throw new Error("Visit documentation could not be loaded");
   const intake = intakeResponse?.data as Intake | null;
   const history = (recordResponse?.data ?? []) as RecordRow[];
+  const [candidateResponse, cosignResponse] =
+    route === "doctor" && selected && history[0]
+      ? await Promise.all([
+          history[0].status === "draft"
+            ? client.rpc("care_cosign_candidates", { visit: selected.id })
+            : null,
+          client.rpc("care_cosign_history", { record: history[0].id }),
+        ])
+      : [null, null];
+  if (candidateResponse?.error || cosignResponse?.error)
+    throw new Error("Independent review details could not be loaded");
+
   const vitalRecords =
     route === "doctor" && selected
       ? await client
@@ -1266,6 +1331,14 @@ export async function CareWorkspace({
           >
             Notifications
           </Link>
+          {route === "doctor" && (
+            <Link
+              href="/doctor/reviews"
+              className="text-sm text-primary underline"
+            >
+              Pending independent reviews
+            </Link>
+          )}
           <Link
             href="/workspace"
             className="text-sm text-emerald-200 underline"
@@ -1775,6 +1848,10 @@ export async function CareWorkspace({
               evidence={(evidenceResponse?.data ?? []) as EvidenceReview[]}
               claims={(claimResponse?.data ?? []) as Claim[]}
               documents={attachments}
+              cosignCandidates={
+                (candidateResponse?.data ?? []) as CosignCandidate[]
+              }
+              cosignHistory={(cosignResponse?.data ?? []) as CosignHistory[]}
             />
           )}
         </div>
