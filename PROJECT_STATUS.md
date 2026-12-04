@@ -81,3 +81,11 @@ Remaining release work includes production privacy and clinical validation, glob
 - Private document mutations now validate the canonical application origin. Fresh local demo fixtures require an operator-supplied password. The local-only demo guard remains in place.
 - Fixed stale claim rendering after registration or a decision by invalidating the Doctor workspace. All 9 Chromium tests passed with local private Storage and fake microphone enabled. The cross-role run exercised the adaptive interview, claim decisions, clinical approval and release, private uploads and session revocation. The gallery includes 60 synthetic screenshots, with six new captures at desktop, tablet and mobile widths in reduced-motion mode.
 - Reverified lint, TypeScript, production build, 8 unit tests and 155 pgTAP assertions. The local AI health endpoint returned disabled. No paid or hosted resources were created.
+
+## Non-AI completion continuation
+
+Continued from merged main commit cd01514ba1dab58f93982ea7ec9645e432076e74 on the development branch. Extended session refresh to care workspaces and APIs. Added manual transcript search, selection, copy and counts and optional separate strength and route on each prescription entry.
+
+The [legacy inventory](docs/product/LEGACY_MIGRATION_MATRIX.md) and [completion matrix](docs/product/FINAL_COMPLETION_MATRIX.md) summarize scope. The hosted Supabase target differs between the supplied API URL and Vercel's screenshot. No hosted migration or deployment has been applied.
+
+Lint, TypeScript, production build, eight unit tests and 157 pgTAP assertions passed. The first browser run passed eight tests and reached the private-upload step before failing because the local Storage service was unavailable. The supplied hosted Auth endpoint returned HTTP 200, while the public organizations endpoint returned HTTP 404. Those probes did not inspect private data or establish hosted schema readiness.

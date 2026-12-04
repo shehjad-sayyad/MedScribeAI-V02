@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(77);
+select plan(79);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
@@ -52,8 +52,11 @@ select is((select language from care_consultation_language),'mul','consultation 
 select lives_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,0,0,'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript','[]'::jsonb)$$,'doctor saves a manual SOAP draft');
 select set_config('care_test.record',(select id::text from care_records),true) as record \gset
 select lives_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript',
-  '[{"medication":"Synthetic A","dosage":"fixture","frequency":"fixture","duration":"fixture","instructions":""},{"medication":"Synthetic B","dosage":"fixture","frequency":"fixture","duration":"fixture","instructions":""}]'::jsonb)$$,'doctor saves multiple entries on a draft');
+  '[{"medication":"Synthetic A","strength":"Synthetic strength","route":"Synthetic route","dosage":"fixture","frequency":"fixture","duration":"fixture","instructions":""},{"medication":"Synthetic B","dosage":"fixture","frequency":"fixture","duration":"fixture","instructions":""}]'::jsonb)$$,'doctor saves multiple entries on a draft');
 select is((select jsonb_array_length(medications) from care_records),2,'both medication rows are persisted');
+select is((select medications->0->>'strength' from care_records),'Synthetic strength','medication strength persists');
+select is((select medications->0->>'route' from care_records),'Synthetic route','medication route persists');
+
 select throws_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,0,'stale','','','','','[]')$$,'40001','The record has changed. Review the latest draft before saving.','stale save cannot overwrite a draft');
 select throws_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'','','','','','[{"medication":"TEST"},{"medication":"test"}]')$$,'23514','Duplicate medication entry','duplicate medication is denied');
 select lives_ok($$select care_review_evidence(current_setting('care_test.record')::uuid,(select revision from care_records),'subjective','complaint','supported','Synthetic review')$$,'assigned clinician can verify against real intake');

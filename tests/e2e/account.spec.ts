@@ -470,6 +470,21 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
             .locator(`[name="${field}-${index}"]`)
             .fill("Synthetic fixture");
       }
+      const transcript = doctor.getByLabel("Manual transcript (internal)");
+      await transcript.fill("Synthetic transcript नमस्कार");
+      await expect(doctor.getByText("3 words · 28 characters")).toBeVisible();
+      await doctor.getByLabel("Find exact text").fill("नमस्कार");
+      await doctor.getByRole("button", { name: "Find next" }).click();
+      await expect(doctor.getByText("Match selected.")).toBeVisible();
+      expect(
+        await transcript.evaluate((field: HTMLTextAreaElement) =>
+          field.value.slice(field.selectionStart, field.selectionEnd),
+        ),
+      ).toBe("नमस्कार");
+      doctor.once("dialog", (dialog) => dialog.accept());
+      await doctor.getByRole("button", { name: "Clear transcript" }).click();
+      await expect(transcript).toHaveValue("");
+      await transcript.fill("Synthetic transcript नमस्कार");
       await doctor.getByRole("button", { name: "Save draft" }).click();
       const evidenceForm = doctor.locator("form").filter({
         has: doctor.getByRole("button", { name: "Save evidence review" }),

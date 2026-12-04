@@ -1,3 +1,4 @@
+import { TranscriptEditor } from "./transcript-editor";
 import { VisitInterview, type InterviewRun } from "./interview";
 import type { InterviewQuestion } from "@/lib/interview";
 import {
@@ -73,11 +74,15 @@ export type RecordRow = {
   medications?: {
     medication: string;
     dosage: string;
+    strength?: string;
+    route?: string;
     frequency: string;
     duration: string;
     instructions: string;
   }[];
   medication: string;
+  strength?: string;
+  route?: string;
   dosage: string;
   frequency: string;
   duration: string;
@@ -460,6 +465,8 @@ const soap = [
 ] as const;
 const rx = [
   ["medication", "Medication"],
+  ["strength", "Strength"],
+  ["route", "Route"],
   ["dosage", "Dosage"],
   ["frequency", "Frequency"],
   ["duration", "Duration"],
@@ -762,11 +769,9 @@ function DoctorRecord({
                 />
               ))}
             </div>
-            <TextArea
-              name="transcript"
-              label="Manual transcript (internal)"
-              value={record?.transcript}
-              max={20000}
+            <TranscriptEditor
+              key={`${visit.id}-${record?.revision ?? 0}`}
+              initialText={record?.transcript ?? ""}
             />
             {Array.from({ length: 5 }, (_, index) => (
               <details

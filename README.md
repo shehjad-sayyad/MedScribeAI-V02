@@ -109,3 +109,7 @@ The synthetic visit preparation interview branches on prior answers, retains ver
 ### Hosted deployment status
 
 A public HTTPS deployment is pending provider access. The local application uses Next.js with Supabase PostgreSQL, Auth, private Storage and RLS. The public product tour uses synthetic fixtures. See the [hosted release requirements](docs/deployment/RELEASE_SETUP.md#hosted-academic-showcase) for the staged marketing preview and authenticated environment.
+
+### Non-AI workstation checkpoint
+
+The Doctor workspace includes internal transcript editing with counts, exact-text find and selection, clipboard copy, and confirmed clearing. Use **Save draft** to persist changes. Prescriptions support optional strength and route per medication. See the [completion matrix](docs/product/FINAL_COMPLETION_MATRIX.md) for scope and remaining work.

@@ -145,6 +145,8 @@ export async function saveCare(form: FormData) {
             transcript_text: text("transcript", 20000),
             items: Array.from({ length: 5 }, (_, index) => ({
               medication: text(`medication-${index}`, 200),
+              strength: text(`strength-${index}`, 120),
+              route: text(`route-${index}`, 120),
               dosage: text(`dosage-${index}`, 120),
               frequency: text(`frequency-${index}`, 120),
               duration: text(`duration-${index}`, 120),

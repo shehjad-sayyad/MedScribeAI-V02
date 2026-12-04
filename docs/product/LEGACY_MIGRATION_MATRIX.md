@@ -1,0 +1,14 @@
+# MedScribe Lite migration matrix
+
+This inventory uses the supplied feature brief and the source at the verified main baseline. The legacy screenshot ZIP was unavailable.
+
+| Legacy feature | Current implementation | Remaining |
+| --- | --- | --- |
+| Encounter context | Assigned visit, intake, demographics, prior encounters | Broader vitals and structured observations |
+| Audio | Existing consented recording and private playback/download | Existing-file upload workflow and hosted size verification |
+| Transcript | Internal manual edit, find, select, copy, clear and counts | Structured speaker editing, timestamps and explicit original/corrected comparison |
+| SOAP and prescriptions | Versioned manual draft, clinician review, release, and separate optional strength and route | Autosave, independent review and richer prescription controls |
+| Evidence | Manual claim records, references, and auditable decisions | Expanded evidence comparison, coding and document annotation |
+| Safety and coding | Manual verification and deterministic presence checks | Validated coding library and clinically reviewed safety rules |
+| AI generation | Disabled health response and future contracts | Model handoff and validation in a separate phase |
+| Sample and public walkthrough | Synthetic product tour and guarded local seed | Richer case library and expanded demonstrations |
