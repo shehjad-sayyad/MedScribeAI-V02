@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(110);
+select plan(116);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
@@ -60,6 +60,12 @@ select lives_ok($$select care_save_visit_history(current_setting('care_test.visi
 select set_config('care_test.history',(select id::text from care_visit_history_entries),true) as history_id \gset
 select lives_ok($$select care_save_visit_history(current_setting('care_test.visit')::uuid,'family_history','documented','Synthetic correction','existing_record',current_setting('care_test.history')::uuid)$$,'correction appends and preserves original');
 select throws_ok($$select care_save_visit_history(current_setting('care_test.visit')::uuid,'family_history','documented','Stale correction','existing_record',current_setting('care_test.history')::uuid)$$,'23514',null,'stale correction cannot supersede the same history entry twice');
+select lives_ok($$select care_save_patient_registry(current_setting('care_test.visit')::uuid,'allergy','Synthetic allergen','reported','Synthetic reaction','unknown','patient_report',null)$$,'doctor records patient-reported allergy');
+select set_config('care_test.registry',(select id::text from care_patient_registry_for_visit(current_setting('care_test.visit')::uuid)),true) as registry_id \gset
+select lives_ok($$select care_save_patient_registry(current_setting('care_test.visit')::uuid,'allergy','Synthetic allergen','uncertain','Synthetic reconciliation',null,'clinician',current_setting('care_test.registry')::uuid)$$,'authorized reconciliation appends history');
+select is((select count(*) from care_patient_registry_for_visit(current_setting('care_test.visit')::uuid) where superseded),1::bigint,'original entry stays visible as superseded');
+select throws_ok($$select care_save_patient_registry(current_setting('care_test.visit')::uuid,'allergy','Synthetic allergen','reported','Stale change',null,'clinician',current_setting('care_test.registry')::uuid)$$,'23514',null,'stale reconciliation is rejected');
+select throws_ok($$select care_save_patient_registry(current_setting('care_test.visit')::uuid,'medication','Synthetic medication','current','Fixture','mild','clinician',null)$$,'23514',null,'allergy severity cannot be applied to medication');
 select lives_ok($$select care_record_vitals(current_setting('care_test.visit')::uuid,120,80,70,36.8,99,14)$$,'assigned doctor records vitals');
 select is((select oxygen_percent::integer from care_visit_vitals),99,'assigned doctor sees persisted units');
 select lives_ok($$select care_set_consultation_language(current_setting('care_test.visit')::uuid,'mul')$$,'assigned clinician can record a mixed-language consultation');
@@ -131,6 +137,7 @@ set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
 select throws_ok($$select care_autosave_draft(current_setting('care_test.visit')::uuid,1,1,'','','','','','[]')$$,'42501',null,'patient cannot autosave a clinician draft');
 select ok(care_printable_release(current_setting('care_test.record')::uuid) is not null,'patient can print own release');
 select is((select count(*) from care_interview_history(current_setting('care_test.visit')::uuid) where override_reason is not null),0::bigint,'patient history omits internal override reasons');
+select is((select count(*) from care_patient_registry_for_visit(current_setting('care_test.visit')::uuid)),0::bigint,'patient cannot read internal medication and allergy registry');
 select is((select count(*) from care_visit_history_entries),0::bigint,'patient cannot read internal structured medical history');
 select is((select count(*) from care_visit_vitals),0::bigint,'patient cannot read internal visit vitals');
 select is((select count(*) from care_consultation_language),0::bigint,'patient cannot read internal language metadata');

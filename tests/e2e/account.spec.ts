@@ -448,11 +448,9 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await expect(doctor.getByText("Synthetic complaint")).toBeVisible();
       await doctor.getByRole("button", { name: "Start consultation" }).click();
       await doctor.getByText("Record patient history", { exact: true }).click();
-      const historyForm = doctor
-        .locator("form")
-        .filter({
-          has: doctor.getByRole("button", { name: "Add history entry" }),
-        });
+      const historyForm = doctor.locator("form").filter({
+        has: doctor.getByRole("button", { name: "Add history entry" }),
+      });
       await historyForm
         .locator('[name="category"]')
         .selectOption("family_history");
@@ -466,6 +464,22 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         doctor.getByText("Family history · Unknown", { exact: true }),
       ).toBeVisible();
 
+      await doctor.getByText("Record allergy", { exact: true }).click();
+      const allergyForm = doctor
+        .locator("form")
+        .filter({
+          has: doctor.getByRole("button", { name: "Add allergy entry" }),
+        });
+      await allergyForm
+        .locator('[name="substance"]')
+        .fill("Synthetic allergen");
+      await allergyForm.locator('[name="severity"]').selectOption("unknown");
+      await allergyForm
+        .getByRole("button", { name: "Add allergy entry" })
+        .click();
+      await expect(
+        doctor.getByText("Synthetic allergen · reported", { exact: true }),
+      ).toBeVisible();
       await doctor.locator('input[name="temperature_c"]').fill("36.8");
       await doctor.getByRole("button", { name: "Save vitals" }).click();
       await expect(doctor.getByText("36.8", { exact: true })).toBeVisible();

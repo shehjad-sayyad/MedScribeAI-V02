@@ -130,3 +130,8 @@ Extended medication records with optional generic name, strength/dose/duration u
 
 Added a Doctor patient-context panel for categorized visit history with provenance and explicit documentation states. The database scopes reads and writes to the assigned clinician and preserves the original row when a correction is made. It rejects a stale second correction and prevents edits during review or after approval. The feature does not expand access to other encounters or patient-released documents.
 - Lint, TypeScript, production build, 8 unit tests, 188 pgTAP assertions and the local Playwright suite passed. The browser flow records an explicit unknown family history while preserving patient release behavior.
+
+## Medication and allergy reconciliation
+
+The Doctor workspace now records sourced medication and allergy entries for the patient and branch. Reconciliation preserves earlier entries and rejects a second change to a superseded row. The clinic database records the actor and audits writes. No automated allergy or medication inference is performed.
+- Lint, TypeScript, production build, 8 unit tests, 194 PostgreSQL assertions and all 9 Playwright tests passed. The browser workflow records a reported allergy with unknown severity. The database tests verify reconciliation history, stale writes and patient read denial.

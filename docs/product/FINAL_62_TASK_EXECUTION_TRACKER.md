@@ -9,7 +9,7 @@ Baseline `3cecabfbe8ca07d103f26b7500a606ea0ac69b66`. Existing functionality is s
 | 03 | Autosave conflict recovery and synchronization | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 04 | Complete structured prescriptions | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 05 | Structured patient medical history | PARTIALLY_IMPLEMENTED | Local per-visit history and append-only corrections. See the structured history checkpoint. |
-| 06 | Medication and allergy management | NOT_STARTED | Implement and verify the task before marking complete. |
+| 06 | Medication and allergy management | PARTIALLY_IMPLEMENTED | Scoped patient registry and reconciliation. Timeline integration remains open. |
 | 07 | Advanced vitals and BMI | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 08 | Historical vitals comparison | NOT_STARTED | Implement and verify the task before marking complete. |
 | 09 | Advanced audio recording controls | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
@@ -88,3 +88,7 @@ Prescription checkpoint commit: `95c0bebca05eb1c619452267b46318d50e993a51`. Lint
 Task 05 adds an internal Doctor panel for complaint, symptoms, duration, negative findings, chronic conditions, previous illness, surgical/family/social history, and observations. Local migration 040 records documentation state, source, author, timestamps and append-only corrections. Assigned-doctor access and encounter locking are enforced in PostgreSQL. Existing intake remains separate. Broader cross-visit and patient-facing structured history are pending.
 
 Task 05 database verification passed 188 assertions, including a persisted explicit unknown, append-only correction, rejection of a stale correction and patient read denial. UI display is capped to the 40 most recent entries on the selected encounter.
+
+## Medication and allergy registry checkpoint
+
+Task 06 adds current, previous and uncertain medication entries, reported and verified allergy states, reactions, optional documented severity, provenance, and append-only reconciliation. Migration 041 scopes patient-linked rows to the selected visit's clinic and branch through assigned-doctor authorization. Cross-branch history, timeline aggregation and patient release projections remain open. Database tests cover read denial, type validation and stale reconciliation.

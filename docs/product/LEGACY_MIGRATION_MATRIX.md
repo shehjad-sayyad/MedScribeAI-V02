@@ -18,3 +18,5 @@ Draft autosave now extends the existing SOAP, transcript and prescription editor
 Clinician verification now includes independent revision-bound co-sign, change requests and resubmission within the V02 workflow.
 
 Doctor patient context now includes classified visit-history entries and append-only corrections alongside the existing patient intake.
+
+The clinician can record and reconcile medication and allergy information in the structured patient registry.

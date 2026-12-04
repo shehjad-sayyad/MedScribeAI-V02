@@ -35,3 +35,5 @@ The claim verification and evidence foundations now provide assignment-scoped re
 The documentation quality foundation now validates entered prescription quantities and units at the database boundary. Historical and released records preserve entered structured fields. No medication recommendation is generated.
 
 Structured visit history adds sourced, timestamped observations and correction history to the longitudinal foundation. The UI preserves unknown, uncertain and not-documented states. Cross-visit aggregation and release rules remain pending.
+
+The longitudinal foundation now includes a patient medication and allergy registry with sourced statuses and append-only reconciliation. The current view is scoped to the visit's branch.

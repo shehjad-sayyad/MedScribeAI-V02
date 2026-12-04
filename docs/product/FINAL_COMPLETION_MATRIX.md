@@ -23,3 +23,5 @@ Reviewer reassignment now records the reason, notifies the previous and replacem
 Structured prescriptions now include generic name, strength/dose/duration units and a validated quantity with its unit. Existing records remain readable. The Doctor editor, reviewer display and released record use the same field definitions. Separate prescribing metadata and configurable limits remain open.
 
 The Doctor workspace records structured history for the selected encounter with source, author and explicit documentation state. Corrections preserve earlier entries. Broader longitudinal comparison and the separate medication and allergy registries are pending.
+
+The Doctor workspace includes a patient and branch-scoped medication and allergy registry with reconciliation history. It records supplied observations and provenance. Patient release of the registry and timeline aggregation remain open.

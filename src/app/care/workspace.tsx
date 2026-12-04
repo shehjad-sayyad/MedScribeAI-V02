@@ -1,3 +1,4 @@
+import { PatientRegistry, type RegistryEntry } from "./patient-registry";
 import { VisitHistoryPanel, type VisitHistoryEntry } from "./visit-history";
 import {
   prescriptionFields,
@@ -1211,6 +1212,18 @@ export async function CareWorkspace({
     throw new Error("Visit documentation could not be loaded");
   const intake = intakeResponse?.data as Intake | null;
   const history = (recordResponse?.data ?? []) as RecordRow[];
+  const registry =
+    route === "doctor" &&
+    selected &&
+    ["in_consultation", "completed"].includes(selected.status)
+      ? await client.rpc("care_patient_registry_for_visit", {
+          visit: selected.id,
+        })
+      : null;
+  if (registry?.error)
+    throw new Error(
+      "Patient medication and allergy registry could not be loaded",
+    );
   const visitHistory =
     route === "doctor" && selected
       ? await client
@@ -1737,6 +1750,22 @@ export async function CareWorkspace({
               </dl>
             ) : (
               <p className="text-sm">No intake has been confirmed.</p>
+            )}
+            {registry && (
+              <PatientRegistry
+                rows={(registry.data ?? []) as RegistryEntry[]}
+                visit={selected.id}
+                branch={location.branch_id}
+                date={date}
+                editable={
+                  selected.status === "in_consultation" &&
+                  !history.some((record) =>
+                    ["in_review", "approved", "released"].includes(
+                      record.status ?? "",
+                    ),
+                  )
+                }
+              />
             )}
             <VisitHistoryPanel
               rows={(visitHistory?.data ?? []) as VisitHistoryEntry[]}

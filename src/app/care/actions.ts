@@ -94,6 +94,7 @@ export async function saveCare(form: FormData) {
       "consultation-language",
       "vitals",
       "visit-history",
+      "patient-registry",
     ])
     .parse(form.get("action"));
   const id = (key: string) => uuid.parse(form.get(key));
@@ -197,6 +198,33 @@ export async function saveCare(form: FormData) {
           });
         case "record":
           return client.rpc("care_save_record_revision", draftInput(form));
+        case "patient-registry":
+          return client.rpc("care_save_patient_registry", {
+            visit: id("visit"),
+            item_kind: z
+              .enum(["medication", "allergy"])
+              .parse(form.get("kind")),
+            item_substance: z.string().min(1).parse(text("substance", 200)),
+            item_state: z
+              .enum([
+                "current",
+                "previous",
+                "uncertain",
+                "reported",
+                "confirmed",
+                "ruled_out",
+              ])
+              .parse(form.get("state")),
+            item_details: text("details", 1000),
+            item_severity:
+              z
+                .enum(["", "mild", "moderate", "severe", "unknown"])
+                .parse(text("severity", 10)) || null,
+            item_source: z
+              .enum(["patient_report", "existing_record", "clinician"])
+              .parse(form.get("source")),
+            previous: optional("previous"),
+          });
         case "visit-history":
           return client.rpc("care_save_visit_history", {
             visit: id("visit"),
