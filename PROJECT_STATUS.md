@@ -1,0 +1,83 @@
+# MedScribeAI implementation tracker
+
+| Phase                                          | Status      | Progress                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Workspace assessment                        | TESTED      | Inspected the initial checkout and verified Node.js 24 and pnpm 11                                                                                                                                                                                                                     |
+| 1. Project foundation                          | TESTED      | Strict Next.js, Tailwind, Inter, component configuration, linting, tests and production build                                                                                                                                                                                          |
+| 2. Marketing                                   | TESTED      | Public routes, responsive navigation, SEO and Supabase-backed contact and demo submissions                                                                                                                                                                                             |
+| 3. Database and authentication                 | IN_PROGRESS | Tested email registration, verification, login, recovery, logout, TOTP, tenant read isolation and onboarding requests. Verified-email staff invitations, organization switching, role editing and branch scope are implemented                                                         |
+| 4. Platform administration                     | IN_PROGRESS | Implemented dashboard counts, privileged bootstrap, request review, tenant suspension/reactivation, manual plans and subscriptions, and audit history. Clinic workspace flag and active branch/staff entitlements are implemented. Broader user management and AI registry are pending |
+| 5. Clinic administration                       | IN_PROGRESS | Clinic setup, departments, staff invitations, scopes, roles and administrative audit. Operational pages await later modules                                                                                                                                                            |
+| 6. Reception and patient operations            | TESTED      | Patient registration, structured availability, booking, check-in, queue and patient intake verified in synthetic workflows.                                                                                                                                                            |
+| 7. Clinical workstation                        | TESTED      | SOAP review and release, manual prescription fields, private documents and audio, and browser PDF export.                                                                                                                                                                              |
+| 8. Notifications, analytics and administration | TESTED      | Release notifications, read state, activity metrics, clinic trends and clinical audit events.                                                                                                                                                                                          |
+| 9. Future AI infrastructure                    | NOT_STARTED | Provider gateway and metadata registries. Connecting an external model requires explicit authorization                                                                                                                                                                                 |
+| 10. Quality and deployment                     | IN_PROGRESS | CI workflow and initial setup documentation added. Full release review and deployment remain pending                                                                                                                                                                                   |
+
+## Checks
+
+- Frozen-lockfile installation, lint, strict type checking, unit tests and the production build are part of the verified development workflow.
+- Local PostgreSQL passed 47 pgTAP assertions across tenant isolation, privileged access, onboarding, organization status, plans, subscriptions, and audit policies.
+- All 8 Chromium browser tests passed with the local Supabase stack, including public routes, account recovery, TOTP, onboarding approval, suspension, manual plan assignment and audit visibility.
+- The dependency audit reported no known vulnerabilities at the configured high-severity threshold.
+- GitHub Actions workflows are configured. Verification was local.
+
+## Clinic Admin continuation
+
+The recovery baseline matched the handover. Lint, strict types, 3 unit tests, the production build, and all 8 baseline browser tests passed again.
+
+- **Tested** — Branch creation in Chromium, tenant isolation, branch and staff capacity, role delegation constraints, branch scope, verified-email invitation acceptance, duplicate handling, expiry and revocation, and administrative audit. The final local checks passed lint, strict types, 3 unit tests, the production build, 78 PostgreSQL assertions and all 8 Chromium tests. The Chromium platform scenario exercised clinic branch setup, Mailpit invitation delivery, doctor acceptance and denial of clinic administration access.
+- **Implemented** — Clinic dashboard, organization selection and profile editing, branch and department administration, clinic audit, team directory, doctor and staff profiles, availability, invitation inbox and optional Mailpit notices, role editor and permission matrix.
+- **Pending** — Patient and appointment operations, queue, clinical templates, billing, reports, notifications, platform user administration, structured availability slots and richer filtering/pagination.
+
+## Next implementation
+
+Remaining release work includes production privacy and clinical validation, global sign-in suspension, payment processing, a production identity recovery process, and field performance measurement.
+
+## Clinical workflows continuation
+
+- **Implemented** — Original MedScribeAI branding, horizontal and compact variants, favicon, social artwork and manifest icons. Public and administrative layout anchors use the shared brand.
+- **Measured** — Local mobile Chromium before/after LCP, CLS and resource weights recorded in the performance report. Clinic Admin now uses a single eligible-membership RPC. Restored baseline JavaScript transfer after branding.
+- **Tested** — Receptionist registration, scoped scheduling, patient booking and intake, check-in, doctor consultation, manual SOAP review and release, and patient access to the released record. Lint, typecheck, build, 3 unit tests, 97 database assertions, and 8 Chromium tests passed. The synthetic cross-role browser flow starts at platform approval and includes both staff invitations.
+- **Tested** — Final local checks passed lint, strict TypeScript, production build, 3 unit tests, 104 pgTAP assertions, and 8 Chromium tests with private Storage and synthetic microphone enabled. The browser journey included authorized file access, denied reception downloads, recording and removal, PDF export, notification read state and clinic reporting.
+
+## Product hardening
+
+- **Verified checkpoint** — Local five-account seeding ran twice. The guarded command only targets the default local Docker context. The disabled AI contract passed its unit tests. Baseline visual identity retained with a lightweight navy, blue and cyan page treatment.
+
+- **Verified hardening** — Five manual medication entries per version, managed clinical guidance, two-account identity transfers, MFA-gated operator administration and audit, manual billing ledger and clinic activity summaries.
+- **Final checks** — Lint, TypeScript, production build, 6 unit tests, 120 pgTAP assertions, and all 8 Chromium tests passed. The screenshot run also checked additional admin and patient route headings and captured 18 images across six pages and three widths.
+- **Performance** — Before/after dashboard navigation samples are in the performance report. Laboratory timings varied. Audit reads are skipped on clinic pages that do not use them.
+- **Limits** — Prototype-only. Identity transfer requires both verified accounts, clinical templates carry guidance, and the ledger records manual settlement. The AI health route remains disabled.
+
+## Final application continuation
+
+- Baseline b8480c12bb6668d0f5328bab4cf5bb1181390615 verified on GitHub. See the [release gap inventory](docs/FINAL_FEATURE_AUDIT.md).
+
+- **Implemented** — Clinical draft revision checks, unsaved-change alerts, patient-only printable records, audited MFA-gated account suspension and session revocation, branch closures, an inquiry inbox, printable clinic ledger records, aggregate CSV reporting, and appointment-notification preferences.
+- **Verified locally** — Lint, strict TypeScript, production build, 6 unit tests, 130 PostgreSQL assertions, 8 Chromium tests, and two runs of the synthetic demo seed. Browser coverage includes account suspension and stale-token denial, a two-medication consultation, record release, patient printing, and clinic report access controls.
+- **Pending** — Calendar-grid scheduling, richer operational metrics, continuous clinical autosave, complete localization, discrete prescription strength and route fields, a production recovery process, payment processing, certified interoperability, and field performance measurement. External AI remains disabled.
+- **Release evidence** — 48 screenshots across 16 public and authenticated views, with desktop, tablet and mobile overflow checks. Recorded three-run local navigation medians against the exact baseline. The dependency audit reported zero advisories. See the [gallery](docs/screenshots/README.md) and [performance measurements](docs/design/PERFORMANCE.md).
+
+## Enterprise product continuation
+
+- Verified the clean local and GitHub release baseline at 26f802279e8a57784f80b4e55ab508b52f5c03ff and branched for the enterprise work.
+- Recorded remaining work and competitor references. The Cloud network returned 403 for the 14 official competitor websites.
+- Implemented the teal and ivory design treatment, revised homepage and authentication panels, synthetic product tour, and clinical intelligence overview.
+- Added a branch calendar and revision-linked manual evidence review. Verified lint, TypeScript, the production build, 6 unit tests, and 137 database assertions. See the [USP implementation matrix](docs/product/USP_IMPLEMENTATION_MATRIX.md) for current limits.
+- All 9 Chromium tests passed on the configured local application port, including the synthetic cross-role workflow, calendar month filtering, manual evidence history, private documents and recordings, and the keyboard-driven public tour. The responsive run captured 54 screenshots over three widths. See the [visual and interaction review](docs/design/UX_AUDIT.md).
+
+## P0 clinical workflow continuation
+
+- Added revision-linked claim records, manual decisions, intake and transcript evidence, private document citations, and reviewed corrections. Registered claims must be resolved against the current draft before submission.
+- Added consultation language and transcript/entity contracts, more patient portal localization, and a versioned synthetic interview with deterministic branches, history and clinician overrides.
+- See the [USP matrix](docs/product/USP_IMPLEMENTATION_MATRIX.md) for remaining P0 work and dependencies. The P1 expansion and premium motion brief remain open. AI remains disabled.
+- Verified lint, TypeScript, production build, 8 unit tests and 155 pgTAP assertions. The database suite exercises unresolved claims, contradictions, documented corrections, invalid citation spans, language metadata, branched answers, stale submissions and private override reasons.
+
+## Hosted showcase access and release continuation
+
+- Verified the remote enterprise checkpoint and preserved its P0 implementation.
+- The hosting and Supabase connectors were unavailable in this session. The Cloud network returned 403 for Vercel, Netlify and Supabase management API requests. A hosted project, public URL and hosted demo accounts remain unverified.
+- Private document mutations now validate the canonical application origin. Fresh local demo fixtures require an operator-supplied password. The local-only demo guard remains in place.
+- Fixed stale claim rendering after registration or a decision by invalidating the Doctor workspace. All 9 Chromium tests passed with local private Storage and fake microphone enabled. The cross-role run exercised the adaptive interview, claim decisions, clinical approval and release, private uploads and session revocation. The gallery includes 60 synthetic screenshots, with six new captures at desktop, tablet and mobile widths in reduced-motion mode.
+- Reverified lint, TypeScript, production build, 8 unit tests and 155 pgTAP assertions. The local AI health endpoint returned disabled. No paid or hosted resources were created.

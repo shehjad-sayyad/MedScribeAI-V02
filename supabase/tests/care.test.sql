@@ -1,0 +1,141 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
+select plan(77);
+
+insert into auth.users(id,email,email_confirmed_at) values
+ ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
+ ('c1000000-0000-4000-8000-000000000002','care-doctor@example.test',now()),
+ ('c1000000-0000-4000-8000-000000000003','care-patient@example.test',now()),
+ ('c1000000-0000-4000-8000-000000000004','care-outsider@example.test',now());
+insert into organizations(id,name) values ('c2000000-0000-4000-8000-000000000001','Synthetic Care Test'),('c2000000-0000-4000-8000-000000000002','Other Care Test');
+insert into clinic_branches(id,organization_id,name) values
+ ('c3000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001','Synthetic Care Branch'),
+ ('c3000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000002','Other Care Branch');
+insert into organization_roles(id,organization_id,name) values
+ ('c4000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001','RECEPTIONIST'),
+ ('c4000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000001','DOCTOR');
+insert into organization_memberships(organization_id,user_id,role_id,branch_id) values
+ ('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000001','c4000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000001'),
+ ('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000002','c4000000-0000-4000-8000-000000000002','c3000000-0000-4000-8000-000000000001');
+
+set local role authenticated;
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
+select lives_ok($$select care_register_patient('c2000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000001',null,'Synthetic Patient','care-patient@example.test','','')$$,'receptionist registers patient');
+select throws_ok($$select care_register_patient('c2000000-0000-4000-8000-000000000002','c3000000-0000-4000-8000-000000000002',null,'Other Patient','care-patient@example.test','','')$$,'42501',null,'receptionist cannot register across tenants');
+select set_config('care_test.patient',(select id::text from care_patients where email='care-patient@example.test'),true) as patient \gset
+select lives_ok($$select care_create_slot('c2000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000002',now()+interval '1 hour',now()+interval '90 minutes')$$,'structured availability can be added');
+select throws_ok($$select care_create_slot('c2000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000002',now()+interval '1 hour',now()+interval '2 hours')$$,'23514','Availability overlaps or is in the past','overlapping availability denied');
+select set_config('care_test.slot',(select id::text from care_slots where doctor_id='c1000000-0000-4000-8000-000000000002'),true) as slot \gset
+
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
+select is((select count(*) from care_portal_locations()),1::bigint,'verified patient sees linked clinic');
+select lives_ok($$select care_book_visit(current_setting('care_test.patient')::uuid,current_setting('care_test.slot')::uuid,null)$$,'own linked patient can book');
+select throws_ok($$select care_book_visit(current_setting('care_test.patient')::uuid,current_setting('care_test.slot')::uuid,null)$$,'23505',null,'unique slot claim denies double booking');
+select set_config('care_test.visit',(select id::text from care_appointments where patient_id=current_setting('care_test.patient')::uuid),true) as visit \gset
+select throws_ok($$select care_save_interview(current_setting('care_test.visit')::uuid,1,0,'{"has_notes":"yes","needs_assistance":"yes"}',null)$$,'23514','Complete each visible interview question','interview refuses a hidden branch answer');
+select lives_ok($$select care_save_interview(current_setting('care_test.visit')::uuid,1,0,'{"has_notes":"yes","notes_format":"written"}',null)$$,'patient saves deterministic branch');
+select set_config('care_test.interview',(select id::text from care_interview_history(current_setting('care_test.visit')::uuid)),true) as interview_id \gset
+select throws_ok($$select care_save_interview(current_setting('care_test.visit')::uuid,1,0,'{"has_notes":"yes","notes_format":"written"}',null)$$,'40001',null,'stale interview submissions cannot replace history');
+select lives_ok($$select care_save_intake(current_setting('care_test.visit')::uuid,'Synthetic complaint','Synthetic symptom','One day',3,'None supplied','None supplied','Synthetic history',true)$$,'patient confirms intake');
+
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
+select is((select count(*) from care_intake),0::bigint,'reception cannot read clinical intake');
+select lives_ok($$select care_change_visit(current_setting('care_test.visit')::uuid,'waiting')$$,'reception checks in patient');
+
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
+select is((select complaint from care_intake),'Synthetic complaint','assigned doctor sees intake');
+select lives_ok($$select care_change_visit(current_setting('care_test.visit')::uuid,'in_consultation')$$,'assigned doctor starts encounter');
+select lives_ok($$select care_save_interview(current_setting('care_test.visit')::uuid,1,current_setting('care_test.interview')::bigint,'{"has_notes":"no","needs_assistance":"yes"}','Synthetic correction')$$,'assigned clinician can override with reason');
+select lives_ok($$select care_set_consultation_language(current_setting('care_test.visit')::uuid,'mul')$$,'assigned clinician can record a mixed-language consultation');
+select is((select language from care_consultation_language),'mul','consultation language persists');
+select lives_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,0,0,'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript','[]'::jsonb)$$,'doctor saves a manual SOAP draft');
+select set_config('care_test.record',(select id::text from care_records),true) as record \gset
+select lives_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript',
+  '[{"medication":"Synthetic A","dosage":"fixture","frequency":"fixture","duration":"fixture","instructions":""},{"medication":"Synthetic B","dosage":"fixture","frequency":"fixture","duration":"fixture","instructions":""}]'::jsonb)$$,'doctor saves multiple entries on a draft');
+select is((select jsonb_array_length(medications) from care_records),2,'both medication rows are persisted');
+select throws_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,0,'stale','','','','','[]')$$,'40001','The record has changed. Review the latest draft before saving.','stale save cannot overwrite a draft');
+select throws_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'','','','','','[{"medication":"TEST"},{"medication":"test"}]')$$,'23514','Duplicate medication entry','duplicate medication is denied');
+select lives_ok($$select care_review_evidence(current_setting('care_test.record')::uuid,(select revision from care_records),'subjective','complaint','supported','Synthetic review')$$,'assigned clinician can verify against real intake');
+select is((select source_text from care_evidence_reviews),'Synthetic complaint','review captures actual immutable source text');
+select throws_ok($$select care_review_evidence(current_setting('care_test.record')::uuid,0,'subjective','complaint','supported','stale')$$,'40001','The record has changed. Review the latest draft before saving.','stale evidence review is denied');
+select throws_ok($$select care_review_evidence(current_setting('care_test.record')::uuid,(select revision from care_records),'subjective','none','supported','missing')$$,'23514','Select available evidence for this review','supported review requires a source');
+select lives_ok($$select care_register_claim(current_setting('care_test.record')::uuid,(select revision from care_records),'subjective','Synthetic subjective')$$,'assigned clinician registers an exact clinical claim');
+select set_config('care_test.claim',(select id::text from care_claims),true) as claim_id \gset
+select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'23514','Resolve registered claims against the current draft before review','unreviewed claims block review');
+select throws_ok($$select care_decide_claim(current_setting('care_test.claim')::uuid,(select revision from care_records),'supported','transcript',null,999,2,null,null,'')$$,'23514',null,'out-of-bounds transcript citation rejected');
+select lives_ok($$select care_decide_claim(current_setting('care_test.claim')::uuid,(select revision from care_records),'supported','intake','complaint',null,null,null,null,'Synthetic verification')$$,'clinician cites original intake');
+select is((select source_excerpt from care_claim_reviews),'Synthetic complaint','claim cites immutable intake text');
+select lives_ok($$select care_decide_claim(current_setting('care_test.claim')::uuid,(select revision from care_records),'contradictory','intake','complaint',null,null,null,null,'Synthetic contradiction')$$,'clinician records contradiction without overwriting history');
+select lives_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'Revised synthetic statement','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript',(select medications from care_records))$$,'clinician corrects a saved draft');
+select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'23514','Resolve registered claims against the current draft before review','old decision cannot be carried forward after edit');
+select lives_ok($$select care_decide_claim(current_setting('care_test.claim')::uuid,(select revision from care_records),'corrected','intake','complaint',null,null,null,'Revised synthetic statement','Synthetic correction')$$,'clinician records exact replacement with correction provenance');
+select lives_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'doctor submits the note for review');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
+select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'approved')$$,'42501',null,'reception cannot approve clinical records');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
+select lives_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'approved')$$,'assigned doctor approves');
+select lives_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'released')$$,'assigned doctor releases approved note');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
+select ok(care_printable_release(current_setting('care_test.record')::uuid) is not null,'patient can print own release');
+select is((select count(*) from care_interview_history(current_setting('care_test.visit')::uuid) where override_reason is not null),0::bigint,'patient history omits internal override reasons');
+select is((select count(*) from care_consultation_language),0::bigint,'patient cannot read internal language metadata');
+select is((select count(*) from care_claim_reviews),0::bigint,'patient cannot read claim review history');
+select is((select count(*) from care_evidence_reviews),0::bigint,'patient cannot read internal evidence history');
+select ok(not (care_printable_release(current_setting('care_test.record')::uuid) ? 'transcript'),'print projection excludes internal transcript');
+select is((select count(*) from care_released_records()),1::bigint,'linked patient sees the released note');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000004';
+select is((select count(*) from care_released_records()),0::bigint,'unrelated account cannot see released notes');
+select is((select count(*) from care_notifications),0::bigint,'unrelated user has no notifications');
+select ok(not care_document_access(current_setting('care_test.visit')||'/patient/report/c5000000-0000-4000-8000-000000000001.pdf','read'),'unrelated user cannot read visit document');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
+select is((select count(*) from care_notifications where event='Medical record released'),1::bigint,'release notification appears once for patient');
+select lives_ok($$select care_read_notification((select id from care_notifications where event='Medical record released'))$$,'patient can mark notification read');
+select ok(not care_document_access(current_setting('care_test.visit')||'/audio/recording/c5000000-0000-4000-8000-000000000001.webm','read'),'patient cannot access internal recording');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
+select ok(not care_document_access(current_setting('care_test.visit')||'/audio/recording/c5000000-0000-4000-8000-000000000001.webm','insert'),'audio upload requires consent');
+select lives_ok($$select care_confirm_audio_consent(current_setting('care_test.visit')::uuid)$$,'assigned doctor records audio consent');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
+select throws_ok($$select care_request_identity_transfer(current_setting('care_test.patient')::uuid,'care-outsider@example.test')$$,'42501',null,'reception cannot transfer patient identity');
+select throws_ok($$select save_clinical_template('c2000000-0000-4000-8000-000000000001',null,'Unauthorized template','Synthetic guidance',true)$$,'42501','Clinic administration access required','unprivileged template writes denied');
+select throws_ok($$select save_clinic_billing('c2000000-0000-4000-8000-000000000001',null,'Synthetic invoice',20,'INR','open')$$,'42501','Clinic administration access required','reception cannot create billing records');
+select is((select count(*) from platform_user_directory('',0)),0::bigint,'non-operator has no user directory');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
+select is((select jsonb_array_length(value->'medications') from care_released_record_items() value),2,'patient sees both entries in the release');
+select lives_ok($$select care_request_identity_transfer(current_setting('care_test.patient')::uuid,'care-outsider@example.test')$$,'patient requests transfer to new verified account');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000004';
+select lives_ok($$select care_finish_identity_transfer(current_setting('care_test.patient')::uuid,true)$$,'verified recipient accepts transfer');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
+select is((select count(*) from care_released_record_items()),0::bigint,'old owner loses release access immediately');
+reset role;
+insert into auth.users(id,email,email_confirmed_at) values('c1000000-0000-4000-8000-000000000005','care-admin@example.test',now());
+insert into organization_roles(id,organization_id,name) values('c4000000-0000-4000-8000-000000000005','c2000000-0000-4000-8000-000000000001','CLINIC_ADMIN');
+insert into organization_role_permissions(organization_id,role_id,permission_code)
+values('c2000000-0000-4000-8000-000000000001','c4000000-0000-4000-8000-000000000005','organization.settings.manage');
+insert into organization_memberships(organization_id,user_id,role_id)
+values('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000005','c4000000-0000-4000-8000-000000000005');
+set local role authenticated;
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000005';
+select lives_ok($$select save_clinical_template('c2000000-0000-4000-8000-000000000001',null,'Synthetic follow-up','Record synthetic history.',true)$$,'clinic admin creates template');
+select lives_ok($$select save_clinic_billing('c2000000-0000-4000-8000-000000000001',null,'Synthetic ledger reference',1200,'INR','open')$$,'clinic admin creates manual ledger entry');
+select lives_ok($$select save_clinic_billing('c2000000-0000-4000-8000-000000000001',(select id from clinic_billing_records where reference='Synthetic ledger reference'),'Synthetic ledger reference',1200,'INR','settled')$$,'clinic admin settles the entry');
+select throws_ok($$select save_clinic_billing('c2000000-0000-4000-8000-000000000001',(select id from clinic_billing_records where reference='Synthetic ledger reference'),'Synthetic ledger reference',1000,'INR','open')$$,'42501',null,'settled billing is immutable');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
+select is((select count(*) from clinical_templates where name='Synthetic follow-up'),1::bigint,'same-tenant doctor can see active template');
+select is((select count(*) from clinic_billing_records),0::bigint,'doctor cannot read clinic ledger');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000005';
+select lives_ok($$select save_clinic_closure('c2000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000001',
+  (select starts_at::date from care_slots where id=current_setting('care_test.slot')::uuid),'Synthetic closure')$$,'clinic admin can close a branch');
+select throws_ok($$select save_clinic_closure('c2000000-0000-4000-8000-000000000002','c3000000-0000-4000-8000-000000000002',current_date,'Cross tenant')$$,'42501','Clinic administration access required','cross-tenant closures denied');
+select throws_ok($$select clinic_date_report('c2000000-0000-4000-8000-000000000002',current_date,current_date)$$,'42501',null,'cross-tenant reports denied');
+select lives_ok($$select save_clinic_billing_detail('c2000000-0000-4000-8000-000000000001',null,'Open synthetic bill',500,'INR','open','Synthetic service')$$,'clinic admin records ledger description');
+select is((select amount_minor from clinic_outstanding_balances('c2000000-0000-4000-8000-000000000001') where currency='INR'),500::bigint,'balance excludes settled entries');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000004';
+select throws_ok($$select care_book_visit(current_setting('care_test.patient')::uuid,current_setting('care_test.slot')::uuid,null)$$,
+ '23514','The branch is closed for this appointment','closed branch cannot accept new bookings');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
+select is((select count(*) from care_calendar_closure_days('c2000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000001',current_date-1,current_date+28)),1::bigint,'reception sees scoped closure dates');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000004';
+select is((select count(*) from care_calendar_closure_days('c2000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000001',current_date-1,current_date+28)),0::bigint,'patient cannot access reception calendar closures');
+select * from finish();
+rollback;

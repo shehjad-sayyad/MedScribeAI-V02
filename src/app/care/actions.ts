@@ -1,0 +1,240 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { consultationLanguage } from "@/lib/clinical-language";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+
+const uuid = z.uuid();
+const section = z.enum(["reception", "patient", "doctor"]);
+export async function saveCare(form: FormData) {
+  const route = section.parse(form.get("route"));
+  const client = await createClient();
+  if (!client || !(await client.auth.getUser()).data.user) redirect("/login");
+  const action = z
+    .enum([
+      "patient",
+      "slot",
+      "book",
+      "transition",
+      "intake",
+      "interview",
+      "record",
+      "advance",
+      "evidence",
+      "consultation-language",
+    ])
+    .parse(form.get("action"));
+  const id = (key: string) => uuid.parse(form.get(key));
+  const optional = (key: string) => {
+    const value = form.get(key);
+    return value ? uuid.parse(value) : null;
+  };
+  const text = (key: string, max: number) =>
+    z
+      .string()
+      .trim()
+      .max(max)
+      .parse(form.get(key) ?? "");
+  const branch = optional("location");
+  const visit = optional("visit");
+  const search = new URLSearchParams();
+  if (branch) search.set("branch", branch);
+  if (visit && (route === "patient" || route === "doctor"))
+    search.set("visit", visit);
+
+  let code: string | undefined;
+  try {
+    const rpc = await (async () => {
+      switch (action) {
+        case "patient":
+          return client.rpc("care_register_patient", {
+            target: id("organization"),
+            branch: id("location"),
+            patient: optional("patient"),
+            label: z.string().min(2).parse(text("name", 120)),
+            address: z.email().parse(text("email", 254)),
+            contact: text("phone", 60),
+            emergency: text("emergency", 120),
+          });
+        case "slot": {
+          const time = (key: string) => {
+            const value = z
+              .string()
+              .regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/)
+              .parse(text(key, 16));
+            return new Date(value + ":00Z").toISOString();
+          };
+          return client.rpc("care_create_slot", {
+            target: id("organization"),
+            branch: id("location"),
+            doctor: id("doctor"),
+            start_time: time("start"),
+            end_time: time("end"),
+          });
+        }
+        case "book":
+          return client.rpc("care_book_visit", {
+            patient: id("patient"),
+            slot: id("slot"),
+            replace_visit: optional("replace"),
+          });
+        case "transition":
+          return client.rpc("care_change_visit", {
+            visit: id("visit"),
+            next_status: z
+              .enum([
+                "waiting",
+                "called",
+                "cancelled",
+                "no_show",
+                "in_consultation",
+                "completed",
+              ])
+              .parse(form.get("next")),
+          });
+        case "interview":
+          return client.rpc("care_save_interview", {
+            visit: id("visit"),
+            bank: z.coerce.number().int().positive().parse(form.get("bank")),
+            previous: z.coerce
+              .number()
+              .int()
+              .nonnegative()
+              .parse(form.get("previous")),
+            responses: z
+              .record(z.string(), z.string())
+              .parse(JSON.parse(text("answers", 5000))),
+            reason: text("override", 500) || null,
+          });
+        case "intake":
+          return client.rpc("care_save_intake", {
+            visit: id("visit"),
+            complaint_text: text("complaint", 2000),
+            symptoms_text: text("symptoms", 4000),
+            duration_text: text("duration", 120),
+            severity_value: z.coerce
+              .number()
+              .int()
+              .min(0)
+              .max(10)
+              .parse(form.get("severity")),
+            medications_text: text("medications", 4000),
+            allergies_text: text("allergies", 4000),
+            history_text: text("history", 4000),
+            consent: form.get("consent") === "on",
+          });
+        case "record":
+          return client.rpc("care_save_record_revision", {
+            visit: id("visit"),
+            expected_revision: z.coerce
+              .number()
+              .int()
+              .nonnegative()
+              .parse(form.get("revision")),
+            expected_version: z.coerce
+              .number()
+              .int()
+              .nonnegative()
+              .parse(form.get("version")),
+            subjective_text: text("subjective", 10000),
+            objective_text: text("objective", 10000),
+            assessment_text: text("assessment", 10000),
+            plan_text: text("plan", 10000),
+            transcript_text: text("transcript", 20000),
+            items: Array.from({ length: 5 }, (_, index) => ({
+              medication: text(`medication-${index}`, 200),
+              dosage: text(`dosage-${index}`, 120),
+              frequency: text(`frequency-${index}`, 120),
+              duration: text(`duration-${index}`, 120),
+              instructions: text(`instructions-${index}`, 1000),
+            })).filter((item) => Object.values(item).some(Boolean)),
+          });
+        case "consultation-language":
+          return client.rpc("care_set_consultation_language", {
+            visit: id("visit"),
+            selected_language: consultationLanguage.parse(form.get("language")),
+          });
+        case "evidence":
+          return client.rpc("care_review_evidence", {
+            record: id("record"),
+            expected_revision: z.coerce
+              .number()
+              .int()
+              .positive()
+              .parse(form.get("revision")),
+            soap_section: z
+              .enum(["subjective", "objective", "assessment", "plan"])
+              .parse(form.get("section")),
+            source: z
+              .enum([
+                "complaint",
+                "symptoms",
+                "history",
+                "allergies",
+                "medications",
+                "transcript",
+                "none",
+              ])
+              .parse(form.get("source")),
+            state: z
+              .enum([
+                "supported",
+                "unsupported",
+                "contradictory",
+                "uncertain",
+                "not_yet_verified",
+              ])
+              .parse(form.get("decision")),
+            note: text("explanation", 1000),
+          });
+        case "advance":
+          return client.rpc("care_advance_record_revision", {
+            record_id: id("record"),
+            expected_revision: z.coerce
+              .number()
+              .int()
+              .positive()
+              .parse(form.get("revision")),
+            next_status: z
+              .enum(["in_review", "approved", "released"])
+              .parse(form.get("next")),
+          });
+      }
+    })();
+    code =
+      rpc.error?.message ===
+      "Resolve registered claims against the current draft before review"
+        ? "claim-review"
+        : rpc.error?.code;
+  } catch (error) {
+    if (!(
+      error instanceof z.ZodError ||
+      error instanceof RangeError ||
+      error instanceof SyntaxError
+    ))
+      throw error;
+    code = "validation";
+  }
+  search.set(
+    "result",
+    code === "claim-review"
+      ? "claim-review"
+      : code === "40001"
+        ? "stale"
+        : code === "23505"
+          ? "conflict"
+          : code === "23514"
+            ? action === "evidence"
+              ? "evidence"
+              : action === "record" || action === "advance"
+                ? "clinical"
+                : "unavailable"
+            : code
+              ? "failed"
+              : "saved",
+  );
+  revalidatePath(`/${route}`);
+  redirect(`/${route}?${search.toString()}`);
+}

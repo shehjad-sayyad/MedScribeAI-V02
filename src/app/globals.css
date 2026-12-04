@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+:root {
+  --primary: #176b68;
+  --primary-foreground: #fff;
+  --foreground: #142e35;
+  --background: #f7f8f3;
+  --muted-foreground: #52666d;
+  --border: #d8e3df;
+  --radius: 0.6rem;
+}
+@theme inline {
+  --color-primary: var(--primary);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+}
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Inter Variable", Arial, sans-serif;
+}
+a {
+  text-underline-offset: 0.22em;
+}
+:focus-visible {
+  outline: 2px solid #176b68;
+  outline-offset: 4px;
+}
+.wrap {
+  width: min(1160px, calc(100% - 3rem));
+  margin-inline: auto;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.68rem 1.05rem;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: white;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.button:hover {
+  background: #105451;
+}
+.button-outline {
+  background: white;
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.button-outline:hover {
+  background: #eef3ef;
+}
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.field {
+  width: 100%;
+  border: 1px solid #899e96;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.45rem;
+  background: white;
+}
+
+body {
+  background-image:
+    radial-gradient(
+      ellipse at 12% -8%,
+      rgb(160 204 187 / 24%),
+      transparent 35rem
+    ),
+    radial-gradient(
+      ellipse at 92% 8%,
+      rgb(211 190 152 / 16%),
+      transparent 36rem
+    ),
+    linear-gradient(155deg, #eef3ef 0%, var(--background) 55%);
+  background-repeat: no-repeat;
+}
+@media print {
+  body {
+    background: #fff;
+  }
+}
+
+@layer components {
+  .brand-night {
+    background-color: #142e35;
+    background-image:
+      radial-gradient(ellipse at 95% 10%, #225c58 0%, transparent 65%),
+      linear-gradient(135deg, #142e35, #11282d);
+    color: white;
+  }
+
+  .brand-panel {
+    border: 1px solid var(--border);
+    background: white;
+    border-radius: 1rem;
+    box-shadow: 0 20px 65px -45px #142e35;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    transition:
+      background-color 180ms ease,
+      border-color 180ms ease;
+  }
+  .brand-night > .wrap {
+    animation: enter-content 440ms ease-out both;
+  }
+}
+@keyframes enter-content {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
