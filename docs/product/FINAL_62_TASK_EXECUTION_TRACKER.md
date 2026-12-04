@@ -11,7 +11,7 @@ Baseline `3cecabfbe8ca07d103f26b7500a606ea0ac69b66`. Existing functionality is s
 | 05 | Structured patient medical history | PARTIALLY_IMPLEMENTED | Local per-visit history and append-only corrections. See the structured history checkpoint. |
 | 06 | Medication and allergy management | PARTIALLY_IMPLEMENTED | Scoped patient registry and reconciliation. Timeline integration remains open. |
 | 07 | Advanced vitals and BMI | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
-| 08 | Historical vitals comparison | NOT_STARTED | Implement and verify the task before marking complete. |
+| 08 | Historical vitals comparison | PARTIALLY_IMPLEMENTED | Earlier assigned visit measurements are shown. Trend charts remain open. |
 | 09 | Advanced audio recording controls | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 10 | Transcript timestamps and speaker labels | NOT_STARTED | Implement and verify the task before marking complete. |
 | 11 | Complete Bento SOAP workstation | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
@@ -98,3 +98,11 @@ Registry checkpoint commit: `a09cf80c339e51cad04161682b0f469fe941d307`. Local li
 ## Extended vitals checkpoint
 
 Tasks 07 and 08 now include height in centimeters, weight in kilograms, calculated BMI when both values are present, source and timestamp, and append-only correction history. Migration 042 retains the previous vitals API and measurements. The Doctor view loads earlier measurements only from assigned visits the doctor can already access, and displays a bounded recent set. Longitudinal charts, a richer comparison model, and complete responsive acceptance remain outstanding.
+
+Vitals checkpoint commit: `18e6ffaac394feaae4022c2e8ef3af3b1c3a3abf`. Local lint, types, production build, 8 unit tests, 198 PostgreSQL assertions and 9 Playwright tests passed. The browser confirmed a calculated BMI in the synthetic visit.
+
+## Consultation audio controls checkpoint
+
+Task 09 adds pauses, resume, elapsed recording time and selection of a WebM audio file. Consent, existing upload progress, playback and private deletion remain in use. The app and API share an 8 MiB local limit and a 4 MiB Vercel limit. The Vercel limit is configured for multipart headroom and awaits hosted verification. No transcription is performed.
+
+Local lint, types, production build, 8 unit tests and 9 Playwright tests passed. The browser exercised recording controls and private WebM upload and import with synthetic audio.

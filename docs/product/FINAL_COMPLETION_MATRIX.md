@@ -27,3 +27,5 @@ The Doctor workspace records structured history for the selected encounter with 
 The Doctor workspace includes a patient and branch-scoped medication and allergy registry with reconciliation history. It records supplied observations and provenance. Patient release of the registry and timeline aggregation remain open.
 
 Extended vitals add height, weight, computed BMI, measurement source, and superseding corrections. The Doctor workspace can inspect prior measurements from authorized visits. Trend charts and comprehensive comparison remain open.
+
+Consultation audio now supports pausing, resuming and selecting a WebM audio file for preview and private upload. The editor and API share size limits. Hosted file acceptance and browser compatibility beyond tested Chromium remain open.

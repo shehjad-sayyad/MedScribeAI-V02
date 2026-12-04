@@ -22,3 +22,5 @@ Doctor patient context now includes classified visit-history entries and append-
 The clinician can record and reconcile medication and allergy information in the structured patient registry.
 
 The visit-vitals panel now includes height, weight, BMI, sources and correction history.
+
+Consultation audio controls now include pause, resume, elapsed recording time, and private WebM file import.

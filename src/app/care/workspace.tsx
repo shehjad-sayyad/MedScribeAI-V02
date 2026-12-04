@@ -1,3 +1,4 @@
+import { careUploadLimit } from "@/lib/care-upload-limit";
 import { PatientRegistry, type RegistryEntry } from "./patient-registry";
 import { VisitHistoryPanel, type VisitHistoryEntry } from "./visit-history";
 import {
@@ -1065,9 +1066,15 @@ function Documents({
       )}
       {doctor
         ? visit.status === "in_consultation" && (
-            <DocumentControls visit={visit.id} recording />
+            <DocumentControls
+              visit={visit.id}
+              maxBytes={careUploadLimit()}
+              recording
+            />
           )
-        : open && <DocumentControls visit={visit.id} />}
+        : open && (
+            <DocumentControls visit={visit.id} maxBytes={careUploadLimit()} />
+          )}
     </section>
   );
 }

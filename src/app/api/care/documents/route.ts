@@ -3,7 +3,7 @@ import { z } from "zod";
 import { siteUrl } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
 
-const maxBytes = 8 * 1024 * 1024;
+import { careUploadLimit } from "@/lib/care-upload-limit";
 const bucket = "care-private";
 const signatures: Record<string, { extension: string; bytes: number[] }> = {
   "application/pdf": { extension: "pdf", bytes: [37, 80, 68, 70, 45] },
@@ -18,6 +18,7 @@ async function authorize() {
 }
 
 export async function POST(request: Request) {
+  const maxBytes = careUploadLimit();
   if (request.headers.get("origin") !== siteUrl.origin)
     return new Response(null, { status: 403 });
   const client = await authorize();

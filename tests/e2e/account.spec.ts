@@ -510,9 +510,24 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         await expect(
           doctor.getByRole("button", { name: "Stop recording" }),
         ).toBeVisible();
+        await doctor.getByRole("button", { name: "Pause recording" }).click();
+        await expect(
+          doctor.getByRole("button", { name: "Resume recording" }),
+        ).toBeVisible();
+        await doctor.getByRole("button", { name: "Resume recording" }).click();
+        await expect(
+          doctor.getByRole("button", { name: "Pause recording" }),
+        ).toBeVisible();
         await doctor.waitForTimeout(1200);
         await doctor.getByRole("button", { name: "Stop recording" }).click();
         await expect(doctor.locator("audio")).toBeVisible();
+        const recording = await doctor
+          .locator("audio")
+          .evaluate(async (element: HTMLAudioElement) =>
+            Array.from(
+              new Uint8Array(await (await fetch(element.src)).arrayBuffer()),
+            ),
+          );
         await doctor
           .getByRole("button", { name: "Save private recording" })
           .click();
@@ -523,6 +538,28 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         await expect(
           patient.getByRole("link", { name: /^Download recording/ }),
         ).toHaveCount(0);
+        doctor.once("dialog", (dialog) => dialog.accept());
+        await doctor.getByRole("button", { name: "Delete recording" }).click();
+        await expect(
+          doctor.getByRole("link", { name: /^Download recording/ }),
+        ).toHaveCount(0);
+        await doctor
+          .getByRole("checkbox", { name: /I obtained consent/ })
+          .check();
+        await doctor.getByLabel(/Choose WebM audio/).setInputFiles({
+          name: "synthetic-consultation.webm",
+          mimeType: "audio/webm",
+          buffer: Buffer.from(recording),
+        });
+        await expect(
+          doctor.getByText("synthetic-consultation.webm", { exact: true }),
+        ).toBeVisible();
+        await doctor
+          .getByRole("button", { name: "Save private recording" })
+          .click();
+        await expect(
+          doctor.getByRole("link", { name: /^Download recording/ }),
+        ).toBeVisible();
         doctor.once("dialog", (dialog) => dialog.accept());
         await doctor.getByRole("button", { name: "Delete recording" }).click();
         await expect(

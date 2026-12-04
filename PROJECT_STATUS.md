@@ -140,3 +140,9 @@ The Doctor workspace now records sourced medication and allergy entries for the 
 
 Added source, height, weight, calculated BMI and append-only correction history. The Doctor workspace displays a bounded set of earlier measurements from assigned visits. The new migration keeps earlier vitals and the existing API compatible. The application does not infer a clinical finding from BMI or missing values.
 - Lint, TypeScript, production build, 8 unit tests, 198 pgTAP assertions and 9 Playwright tests passed. The browser scenario persisted height, weight and the computed BMI while retaining the original cross-role release flow.
+
+## Consultation audio controls
+
+Added pauses, resume, elapsed time and selection of an existing WebM audio file. Recording and file upload share the existing consent and private authorization path. The interface and API use the same configured size limit, 8 MiB locally and 4 MiB on Vercel. Hosted verification and automated transcription remain deferred.
+
+- Lint, TypeScript, production build, 8 unit tests and 9 Playwright tests passed. The cross-role browser test exercised pause and resume, private upload, denied patient access, import and deletion with synthetic WebM audio.

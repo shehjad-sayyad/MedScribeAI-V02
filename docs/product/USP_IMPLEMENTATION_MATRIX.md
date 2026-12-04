@@ -39,3 +39,5 @@ Structured visit history adds sourced, timestamped observations and correction h
 The longitudinal foundation now includes a patient medication and allergy registry with sourced statuses and append-only reconciliation. The current view is scoped to the visit's branch.
 
 The longitudinal foundation now includes provenance-aware vitals and a limited view of prior measurements from assigned visits. BMI is arithmetic based on the recorded height and weight. The display generates no interpretation or diagnosis.
+
+Consent-based audio now supports pause, resume and private WebM import in preparation for a future validated transcript workflow. ASR and diarization remain disabled.
