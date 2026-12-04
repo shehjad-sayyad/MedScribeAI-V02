@@ -97,3 +97,5 @@ Restored the local Storage service without resetting the database. All nine Chro
 - The written legacy brief is now the reference. Assigned doctors can append measured vitals and see recent measurements on the visit. PostgreSQL validates the data, denies access to patients and other unassigned users, audits writes and blocks further entry once a record has been approved or released.
 - Confirmed the selected host is supabase-beige-horizon for Vercel medscribeai. The endpoint responded with an unauthenticated 401. Hosted schema, credentials and access were not verified. Published the credential remediation procedure. No hosted keys, migrations or deployment settings were changed.
 - Local PostgreSQL verification passed 161 assertions.
+
+Lint, TypeScript, production build, eight unit tests and nine Playwright tests passed. The cross-role browser flow verifies saving a temperature and the existing Auth, Storage, claim and release workflows. The gallery includes synthetic visit-vitals captures at three widths with reduced motion.
