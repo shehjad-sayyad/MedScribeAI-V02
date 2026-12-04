@@ -102,7 +102,12 @@ export async function GET(request: Request) {
     object_path: path.data,
     operation: "read",
   });
-  if (allowed !== true) return new Response(null, { status: 404 });
+  if (allowed !== true) {
+    const { data: cited } = await client.rpc("care_cosign_document_access", {
+      object_path: path.data,
+    });
+    if (cited !== true) return new Response(null, { status: 404 });
+  }
   const { data, error } = await client.storage.from(bucket).download(path.data);
   if (error || !data) return new Response(null, { status: 404 });
   const filename = path.data.split("/").at(-1);

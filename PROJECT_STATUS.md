@@ -156,3 +156,9 @@ Task 10 adds manual speaker labels and timestamps, original and corrected mixed-
 Task 34 adds verification email resend to Sign In, including the invalid or expired link screen. The response uses the same wording for all email addresses. The refreshed confirmation link uses the existing Supabase callback and requires the same browser.
 
 Lint, strict TypeScript, production build, 8 unit tests, 205 pgTAP assertions and 10 Chromium tests passed. The synthetic browser workflows covered transcript entry and correction, history and search, plus registration, verification resend, sign-in, recovery, MFA and the existing independent review and release workflow. Hosted authentication remains untested.
+
+## Reviewer access to cited documents
+
+Task 02 adds private downloads for documents cited in the latest claim decisions for the submitted revision. The reviewer sees the cited PDF page number if recorded. The download and Supabase Storage policies resolve the current assignment at read time and preserve the active-session requirement. The database suite checks that uncited files stay hidden and access follows reassignment. Audio offsets and inline page previews remain open.
+
+Lint, strict TypeScript, production build, 8 unit tests, 210 pgTAP assertions and 10 Chromium tests passed. The browser verified a cited PDF download by the assigned reviewer, denial to reception, and revocation after co-sign.

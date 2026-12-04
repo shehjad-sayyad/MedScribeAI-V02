@@ -449,6 +449,7 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await expect(intakeConsent).not.toBeChecked();
       await expect(patient.getByText("Changes saved.")).toBeVisible();
 
+      let citedReport: string | null = null;
       if (process.env.E2E_CARE_STORAGE === "true") {
         await patient.locator('input[type="file"]').setInputFiles({
           name: "synthetic-report.pdf",
@@ -468,6 +469,8 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         const link = patient.getByRole("link", { name: /^Download report/ });
         await expect(link).toBeVisible();
         const href = await link.getAttribute("href");
+        citedReport = new URL(href!, baseURL).searchParams.get("path");
+        expect(citedReport).toBeTruthy();
         expect((await patient.request.get(href!)).status()).toBe(200);
         expect((await desk.request.get(href!)).status()).toBe(404);
       }
@@ -756,6 +759,20 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         .getByRole("button", { name: "Save claim decision" })
         .click({ timeout: 5000 });
       await expect(claimHeading).toContainText("supported");
+      if (citedReport) {
+        const kind = claimForm.locator('select[name="kind"]');
+        if (!(await kind.isVisible())) await claimHeading.click();
+        await kind.selectOption("document");
+        await claimForm.locator('input[name="locator"]').fill(citedReport);
+        await claimForm.locator('input[name="page"]').fill("1");
+        await claimForm
+          .getByRole("button", { name: "Save claim decision" })
+          .click();
+        const citation = claimSection.getByText(/document.*page 1/i);
+        await expect(citation).toBeAttached();
+        if (!(await citation.isVisible())) await claimHeading.click();
+        await expect(citation).toBeVisible();
+      }
       await captureP0(
         doctor,
         doctor.locator("#clinical-claims"),
@@ -789,8 +806,19 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await reviewer
         .getByLabel("Review comment")
         .fill("Synthetic independent review complete.");
+      let citedDownload: string | null = null;
+      if (citedReport) {
+        const link = reviewer.getByRole("link", {
+          name: "Download cited report · page 1",
+        });
+        citedDownload = await link.getAttribute("href", { timeout: 8000 });
+        expect((await reviewer.request.get(citedDownload!)).status()).toBe(200);
+        expect((await desk.request.get(citedDownload!)).status()).toBe(404);
+      }
       await reviewer.getByRole("button", { name: "Co-sign record" }).click();
       await expect(reviewer.getByText("Review decision saved.")).toBeVisible();
+      if (citedDownload)
+        expect((await reviewer.request.get(citedDownload)).status()).toBe(404);
       await doctor.reload();
       await doctor.getByRole("button", { name: "Release to patient" }).click();
       await expect(doctor.getByText("released", { exact: true })).toBeVisible();

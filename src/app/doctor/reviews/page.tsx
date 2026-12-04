@@ -66,11 +66,19 @@ export default async function Page({
     (!task.success || !reviews.some((item) => item.task_id === task.data))
   )
     notFound();
-  const source = task.success
-    ? await client.rpc("care_cosign_evidence", { task: task.data })
-    : null;
-  if (source?.error) throw new Error("Review evidence could not be loaded");
+  const [source, cited] = task.success
+    ? await Promise.all([
+        client.rpc("care_cosign_evidence", { task: task.data }),
+        client.rpc("care_cosign_cited_documents", { task: task.data }),
+      ])
+    : [null, null];
+  if (source?.error || cited?.error)
+    throw new Error("Review evidence could not be loaded");
   const evidence = (source?.data ?? []) as Evidence[];
+  const citedDocuments = (cited?.data ?? []) as {
+    path: string;
+    page_number: number | null;
+  }[];
 
   return (
     <section className="wrap space-y-6 py-8">
@@ -124,6 +132,21 @@ export default async function Page({
                 <p className="text-sm">
                   No claim citations are recorded for this review.
                 </p>
+              )}
+              {citedDocuments.length > 0 && (
+                <ul className="space-y-2">
+                  {citedDocuments.map(({ path, page_number }) => (
+                    <li key={`${path}:${page_number}`}>
+                      <a
+                        className="text-sm text-primary underline"
+                        href={`/api/care/documents?path=${encodeURIComponent(path)}`}
+                      >
+                        Download cited {path.split("/")[2]}
+                        {page_number && ` · page ${page_number}`}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               )}
               {evidence.map((item) => (
                 <article

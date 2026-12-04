@@ -43,3 +43,5 @@ The longitudinal foundation now includes provenance-aware vitals and a limited v
 Consent-based audio now supports pause, resume and private WebM import in preparation for a future validated transcript workflow. ASR and diarization remain disabled.
 
 The Doctor workspace supports manual transcript segments with speaker labels, elapsed timestamps, original text and append-only corrections. Automatic transcription and diarization remain disabled.
+
+Independent reviewers can download private documents cited in the submitted revision while their assignment is active. Recorded PDF page numbers are shown beside the download. Audio timestamp citations and inline page navigation remain open.
