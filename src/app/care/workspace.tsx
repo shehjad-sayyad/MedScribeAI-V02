@@ -1,3 +1,7 @@
+import {
+  prescriptionFields,
+  type PrescriptionFields,
+} from "@/lib/prescription-fields";
 import { TranscriptEditor } from "./transcript-editor";
 import { VisitInterview, type InterviewRun } from "./interview";
 import type { InterviewQuestion } from "@/lib/interview";
@@ -84,15 +88,7 @@ export type RecordRow = {
   assessment: string;
   plan: string;
   transcript?: string;
-  medications?: {
-    medication: string;
-    dosage: string;
-    strength?: string;
-    route?: string;
-    frequency: string;
-    duration: string;
-    instructions: string;
-  }[];
+  medications?: PrescriptionFields[];
   medication: string;
   strength?: string;
   route?: string;
@@ -101,7 +97,7 @@ export type RecordRow = {
   duration: string;
   instructions: string;
   released_at?: string;
-};
+} & PrescriptionFields;
 type Intake = {
   complaint: string;
   symptoms: string;
@@ -483,16 +479,6 @@ const soap = [
   ["assessment", "Assessment"],
   ["plan", "Plan"],
 ] as const;
-const rx = [
-  ["medication", "Medication"],
-  ["strength", "Strength"],
-  ["route", "Route"],
-  ["dosage", "Dosage"],
-  ["frequency", "Frequency"],
-  ["duration", "Duration"],
-  ["instructions", "Instructions"],
-] as const;
-
 export function RecordView({ record }: { record: RecordRow }) {
   return (
     <article className="space-y-3 break-words print:break-inside-avoid">
@@ -509,12 +495,14 @@ export function RecordView({ record }: { record: RecordRow }) {
             key={index}
             className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-sm"
           >
-            {rx.map(([key, label]) => (
-              <div key={key}>
-                <dt className="font-semibold">{label}</dt>
-                <dd>{item[key]}</dd>
-              </div>
-            ))}
+            {prescriptionFields
+              .filter(([key]) => item[key])
+              .map(([key, label]) => (
+                <div key={key}>
+                  <dt className="font-semibold">{label}</dt>
+                  <dd>{item[key]}</dd>
+                </div>
+              ))}
           </dl>
         ),
       )}
@@ -921,8 +909,11 @@ function DoctorRecord({
                 <summary className="cursor-pointer text-sm font-semibold">
                   Medication {index + 1}
                 </summary>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  If recording a quantity, enter a positive number and its unit.
+                </p>
                 <fieldset className="mt-2 grid gap-3 sm:grid-cols-2">
-                  {rx.map(([key, label]) => (
+                  {prescriptionFields.map(([key, label, max]) => (
                     <Field
                       key={key}
                       name={`${key}-${index}`}
@@ -931,13 +922,7 @@ function DoctorRecord({
                         record?.medications?.[index]?.[key] ??
                         (index === 0 ? record?.[key] : undefined)
                       }
-                      max={
-                        key === "instructions"
-                          ? 1000
-                          : key === "medication"
-                            ? 200
-                            : 120
-                      }
+                      max={max}
                     />
                   ))}
                 </fieldset>

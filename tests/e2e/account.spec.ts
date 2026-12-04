@@ -509,6 +509,9 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
             .locator(`[name="${field}-${index}"]`)
             .fill("Synthetic fixture");
       }
+      await doctor.locator('[name="generic_name-0"]').fill("Synthetic generic");
+      await doctor.locator('[name="quantity-0"]').fill("12.5");
+      await doctor.locator('[name="quantity_unit-0"]').fill("Synthetic units");
       const transcript = doctor.getByLabel("Manual transcript (internal)");
       await transcript.fill("Synthetic transcript नमस्कार");
       await expect(doctor.getByText("3 words · 28 characters")).toBeVisible();
@@ -539,9 +542,12 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
           .getByRole("status")
           .filter({ hasText: "Draft saved" }),
       ).toBeVisible();
-      await doctor
-        .getByRole("button", { name: "Refresh review and evidence" })
-        .click();
+      await Promise.all([
+        doctor.waitForEvent("load"),
+        doctor
+          .getByRole("button", { name: "Refresh review and evidence" })
+          .click(),
+      ]);
       await expect(objective).toHaveValue(
         "Synthetic Objective updated by autosave",
       );
@@ -639,6 +645,10 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await expect(
         patient.getByText("Synthetic medication 2", { exact: true }),
       ).toBeVisible();
+      await expect(
+        patient.getByText("Synthetic generic", { exact: true }),
+      ).toBeVisible();
+      await expect(patient.getByText("12.5", { exact: true })).toBeVisible();
       await patient
         .getByRole("link", { name: "Print released record" })
         .click();

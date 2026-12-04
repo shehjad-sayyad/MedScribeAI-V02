@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(103);
+select plan(106);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
@@ -63,10 +63,14 @@ select is((select language from care_consultation_language),'mul','consultation 
 select lives_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,0,0,'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript','[]'::jsonb)$$,'doctor saves a manual SOAP draft');
 select set_config('care_test.record',(select id::text from care_records),true) as record \gset
 select lives_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript',
-  '[{"medication":"Synthetic A","strength":"Synthetic strength","route":"Synthetic route","dosage":"fixture","frequency":"fixture","duration":"fixture","instructions":""},{"medication":"Synthetic B","dosage":"fixture","frequency":"fixture","duration":"fixture","instructions":""}]'::jsonb)$$,'doctor saves multiple entries on a draft');
+  '[{"medication":"Synthetic A","generic_name":"Synthetic generic","strength":"Synthetic strength","strength_unit":"fixture unit","dose_unit":"fixture unit","duration_unit":"fixture duration","quantity":"12.5","quantity_unit":"fixture unit","route":"Synthetic route","dosage":"fixture","frequency":"fixture","duration":"fixture","instructions":""},{"medication":"Synthetic B","dosage":"fixture","frequency":"fixture","duration":"fixture","instructions":""}]'::jsonb)$$,'doctor saves multiple entries on a draft');
 select is((select jsonb_array_length(medications) from care_records),2,'both medication rows are persisted');
 select is((select medications->0->>'strength' from care_records),'Synthetic strength','medication strength persists');
 select is((select medications->0->>'route' from care_records),'Synthetic route','medication route persists');
+select is((select medications->0->>'quantity' from care_records),'12.5','structured quantity persists with legacy fields');
+select throws_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'','','','','','[{"medication":"Fixture","dosage":"1","frequency":"fixture","duration":"fixture","quantity":"1"}]')$$,'23514','Complete every medication entry','quantity without its unit is rejected');
+select throws_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'','','','','','[{"medication":"Fixture","dosage":"1","frequency":"fixture","duration":"fixture","quantity":"0.0","quantity_unit":"fixture"}]')$$,'23514','Complete every medication entry','zero quantity is rejected');
+
 
 select throws_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,0,'stale','','','','','[]')$$,'40001','The record has changed. Review the latest draft before saving.','stale save cannot overwrite a draft');
 select throws_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'','','','','','[{"medication":"TEST"},{"medication":"test"}]')$$,'23514','Duplicate medication entry','duplicate medication is denied');

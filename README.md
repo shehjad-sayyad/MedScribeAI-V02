@@ -127,3 +127,5 @@ Unsaved entries stay in the current tab. Keep the tab open if a network error or
 Clinic administrators can require a co-sign for new submissions in **Clinic → Settings**. Authors can assign an eligible clinician from the same branch. The reviewer opens **Doctor → Pending independent reviews** to review the saved SOAP and prescriptions for the assigned revision, then co-signs or requests changes with a comment. The author can revise and resubmit after a change request. Release continues through the existing authorized workflow.
 
 The reviewer receives a limited projection of the assigned draft and does not receive direct chart, transcript or document access through this feature. The clinic policy applies when a draft enters review. Existing submissions keep their approval path, including an assigned co-sign if one was requested. Co-signing is an internal approval.
+
+In the Doctor editor, medication entries can include a generic name, separate units, and a dispensing quantity. Enter the quantity and its unit together. The authorized reviewer and released-record views show the saved fields.

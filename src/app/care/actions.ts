@@ -1,5 +1,7 @@
 "use server";
 
+import { prescriptionFields } from "@/lib/prescription-fields";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { consultationLanguage } from "@/lib/clinical-language";
@@ -32,15 +34,14 @@ function draftInput(form: FormData) {
     assessment_text: text("assessment", 10000),
     plan_text: text("plan", 10000),
     transcript_text: text("transcript", 20000),
-    items: Array.from({ length: 5 }, (_, index) => ({
-      medication: text(`medication-${index}`, 200),
-      strength: text(`strength-${index}`, 120),
-      route: text(`route-${index}`, 120),
-      dosage: text(`dosage-${index}`, 120),
-      frequency: text(`frequency-${index}`, 120),
-      duration: text(`duration-${index}`, 120),
-      instructions: text(`instructions-${index}`, 1000),
-    })).filter((item) => Object.values(item).some(Boolean)),
+    items: Array.from({ length: 5 }, (_, index) =>
+      Object.fromEntries(
+        prescriptionFields.map(([key, , max]) => [
+          key,
+          text(`${key}-${index}`, max),
+        ]),
+      ),
+    ).filter((item) => Object.values(item).some(Boolean)),
   };
 }
 

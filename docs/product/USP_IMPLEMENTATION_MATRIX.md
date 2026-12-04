@@ -31,3 +31,5 @@ The clinical documentation foundation now persists timed edits to existing draft
 Independent clinical co-sign adds a revision-specific human approval path to the clinical verification and documentation quality foundations. It gates approval of assigned submissions, preserves history, and uses controlled reviewer access. Broader feedback exports and document intelligence remain separate work.
 
 The claim verification and evidence foundations now provide assignment-scoped reviewer access to claim excerpts, citations, and corrections. Active-revision and reviewer checks remain in PostgreSQL. Reviewer reassignment removes access from the prior assignee.
+
+The documentation quality foundation now validates entered prescription quantities and units at the database boundary. Historical and released records preserve entered structured fields. No medication recommendation is generated.

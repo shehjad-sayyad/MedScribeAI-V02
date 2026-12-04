@@ -120,3 +120,8 @@ Lint, TypeScript, production build, eight unit tests and nine Playwright tests p
 - Added an explicit autosave refresh control to load the saved review and evidence panel without performing another write.
 - Local PostgreSQL verification passed 181 assertions. The new checks include authorized reassignment, denied former-reviewer decisions and evidence access, replacement notification and exact recorded citation projection. Hosted operations remain deferred.
 - Lint, TypeScript, production build, eight unit tests and all nine Playwright tests passed. The author refreshed the saved draft, the assigned reviewer opened the stored intake citation, and the patient received the subsequently released record.
+
+## Structured prescription details
+
+Extended medication records with optional generic name, strength/dose/duration units, quantity and quantity unit. These fields flow through existing manual saves and autosave and appear on the authorized reviewer and patient record views. The database requires a positive quantity and matching unit if a quantity is entered. Older medication records continue to work.
+- Lint, TypeScript, production build, 8 unit tests, 184 PostgreSQL assertions and 9 Playwright tests passed. The cross-role test persisted structured quantity and generic name through approval and patient release.
