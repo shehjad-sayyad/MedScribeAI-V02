@@ -89,3 +89,5 @@ Continued from merged main commit cd01514ba1dab58f93982ea7ec9645e432076e74 on th
 The [legacy inventory](docs/product/LEGACY_MIGRATION_MATRIX.md) and [completion matrix](docs/product/FINAL_COMPLETION_MATRIX.md) summarize scope. The hosted Supabase target differs between the supplied API URL and Vercel's screenshot. No hosted migration or deployment has been applied.
 
 Lint, TypeScript, production build, eight unit tests and 157 pgTAP assertions passed. The first browser run passed eight tests and reached the private-upload step before failing because the local Storage service was unavailable. The supplied hosted Auth endpoint returned HTTP 200, while the public organizations endpoint returned HTTP 404. Those probes did not inspect private data or establish hosted schema readiness.
+
+Restored the local Storage service without resetting the database. All nine Chromium tests then passed with private Storage and synthetic microphone enabled. The cross-role test exercised mixed-language transcript find and clear, private document upload and recording, manual evidence review, approval and patient release.
