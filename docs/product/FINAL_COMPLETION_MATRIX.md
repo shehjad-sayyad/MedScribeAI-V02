@@ -21,3 +21,5 @@ Clinic settings, same-branch reviewer assignment, pending review inbox, revision
 Reviewer reassignment now records the reason, notifies the previous and replacement reviewer, and revokes access on the old assignment. The reviewer can browse claim citations and correction history from the active review. Document references include category and page when saved. Document-byte access and audio timestamp citations are pending.
 
 Structured prescriptions now include generic name, strength/dose/duration units and a validated quantity with its unit. Existing records remain readable. The Doctor editor, reviewer display and released record use the same field definitions. Separate prescribing metadata and configurable limits remain open.
+
+The Doctor workspace records structured history for the selected encounter with source, author and explicit documentation state. Corrections preserve earlier entries. Broader longitudinal comparison and the separate medication and allergy registries are pending.

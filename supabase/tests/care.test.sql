@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(106);
+select plan(110);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
@@ -56,6 +56,10 @@ select is((select complaint from care_intake),'Synthetic complaint','assigned do
 select lives_ok($$select care_change_visit(current_setting('care_test.visit')::uuid,'in_consultation')$$,'assigned doctor starts encounter');
 select lives_ok($$select care_save_interview(current_setting('care_test.visit')::uuid,1,current_setting('care_test.interview')::bigint,'{"has_notes":"no","needs_assistance":"yes"}','Synthetic correction')$$,'assigned clinician can override with reason');
 select throws_ok($$select care_record_vitals(current_setting('care_test.visit')::uuid,120,null,null,null,null,null)$$,'23514',null,'incomplete blood pressure is rejected');
+select lives_ok($$select care_save_visit_history(current_setting('care_test.visit')::uuid,'family_history','unknown','','patient_report',null)$$,'doctor can record explicit unknown without fabricated details');
+select set_config('care_test.history',(select id::text from care_visit_history_entries),true) as history_id \gset
+select lives_ok($$select care_save_visit_history(current_setting('care_test.visit')::uuid,'family_history','documented','Synthetic correction','existing_record',current_setting('care_test.history')::uuid)$$,'correction appends and preserves original');
+select throws_ok($$select care_save_visit_history(current_setting('care_test.visit')::uuid,'family_history','documented','Stale correction','existing_record',current_setting('care_test.history')::uuid)$$,'23514',null,'stale correction cannot supersede the same history entry twice');
 select lives_ok($$select care_record_vitals(current_setting('care_test.visit')::uuid,120,80,70,36.8,99,14)$$,'assigned doctor records vitals');
 select is((select oxygen_percent::integer from care_visit_vitals),99,'assigned doctor sees persisted units');
 select lives_ok($$select care_set_consultation_language(current_setting('care_test.visit')::uuid,'mul')$$,'assigned clinician can record a mixed-language consultation');
@@ -127,6 +131,7 @@ set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000003';
 select throws_ok($$select care_autosave_draft(current_setting('care_test.visit')::uuid,1,1,'','','','','','[]')$$,'42501',null,'patient cannot autosave a clinician draft');
 select ok(care_printable_release(current_setting('care_test.record')::uuid) is not null,'patient can print own release');
 select is((select count(*) from care_interview_history(current_setting('care_test.visit')::uuid) where override_reason is not null),0::bigint,'patient history omits internal override reasons');
+select is((select count(*) from care_visit_history_entries),0::bigint,'patient cannot read internal structured medical history');
 select is((select count(*) from care_visit_vitals),0::bigint,'patient cannot read internal visit vitals');
 select is((select count(*) from care_consultation_language),0::bigint,'patient cannot read internal language metadata');
 select is((select count(*) from care_claim_reviews),0::bigint,'patient cannot read claim review history');

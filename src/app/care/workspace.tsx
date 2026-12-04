@@ -1,3 +1,4 @@
+import { VisitHistoryPanel, type VisitHistoryEntry } from "./visit-history";
 import {
   prescriptionFields,
   type PrescriptionFields,
@@ -1210,6 +1211,21 @@ export async function CareWorkspace({
     throw new Error("Visit documentation could not be loaded");
   const intake = intakeResponse?.data as Intake | null;
   const history = (recordResponse?.data ?? []) as RecordRow[];
+  const visitHistory =
+    route === "doctor" && selected
+      ? await client
+          .from("care_visit_history_entries")
+          .select(
+            "id,category,status,source,details,recorded_by,recorded_at,replaces",
+          )
+          .eq("visit_id", selected.id)
+          .order("recorded_at", { ascending: false })
+          .order("id")
+          .limit(40)
+      : null;
+  if (visitHistory?.error)
+    throw new Error("Structured history could not be loaded");
+
   const [candidateResponse, cosignResponse, assignmentResponse] =
     route === "doctor" && selected && history[0]
       ? await Promise.all([
@@ -1722,6 +1738,21 @@ export async function CareWorkspace({
             ) : (
               <p className="text-sm">No intake has been confirmed.</p>
             )}
+            <VisitHistoryPanel
+              rows={(visitHistory?.data ?? []) as VisitHistoryEntry[]}
+              visit={selected.id}
+              branch={location.branch_id}
+              user={user.id}
+              date={date}
+              editable={
+                ["in_consultation", "completed"].includes(selected.status) &&
+                !history.some((record) =>
+                  ["in_review", "approved", "released"].includes(
+                    record.status ?? "",
+                  ),
+                )
+              }
+            />
             {templateResult?.data?.length ? (
               <section className="space-y-2 border-t border-border pt-3">
                 <h3 className="text-sm font-semibold">Clinic templates</h3>

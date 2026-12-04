@@ -125,3 +125,8 @@ Lint, TypeScript, production build, eight unit tests and nine Playwright tests p
 
 Extended medication records with optional generic name, strength/dose/duration units, quantity and quantity unit. These fields flow through existing manual saves and autosave and appear on the authorized reviewer and patient record views. The database requires a positive quantity and matching unit if a quantity is entered. Older medication records continue to work.
 - Lint, TypeScript, production build, 8 unit tests, 184 PostgreSQL assertions and 9 Playwright tests passed. The cross-role test persisted structured quantity and generic name through approval and patient release.
+
+## Structured encounter history
+
+Added a Doctor patient-context panel for categorized visit history with provenance and explicit documentation states. The database scopes reads and writes to the assigned clinician and preserves the original row when a correction is made. It rejects a stale second correction and prevents edits during review or after approval. The feature does not expand access to other encounters or patient-released documents.
+- Lint, TypeScript, production build, 8 unit tests, 188 pgTAP assertions and the local Playwright suite passed. The browser flow records an explicit unknown family history while preserving patient release behavior.

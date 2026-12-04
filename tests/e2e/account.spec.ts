@@ -447,6 +447,25 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         .click();
       await expect(doctor.getByText("Synthetic complaint")).toBeVisible();
       await doctor.getByRole("button", { name: "Start consultation" }).click();
+      await doctor.getByText("Record patient history", { exact: true }).click();
+      const historyForm = doctor
+        .locator("form")
+        .filter({
+          has: doctor.getByRole("button", { name: "Add history entry" }),
+        });
+      await historyForm
+        .locator('[name="category"]')
+        .selectOption("family_history");
+      await historyForm
+        .locator('[name="entry_status"]')
+        .selectOption("unknown");
+      await historyForm
+        .getByRole("button", { name: "Add history entry" })
+        .click();
+      await expect(
+        doctor.getByText("Family history · Unknown", { exact: true }),
+      ).toBeVisible();
+
       await doctor.locator('input[name="temperature_c"]').fill("36.8");
       await doctor.getByRole("button", { name: "Save vitals" }).click();
       await expect(doctor.getByText("36.8", { exact: true })).toBeVisible();

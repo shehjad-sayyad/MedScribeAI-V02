@@ -33,3 +33,5 @@ Independent clinical co-sign adds a revision-specific human approval path to the
 The claim verification and evidence foundations now provide assignment-scoped reviewer access to claim excerpts, citations, and corrections. Active-revision and reviewer checks remain in PostgreSQL. Reviewer reassignment removes access from the prior assignee.
 
 The documentation quality foundation now validates entered prescription quantities and units at the database boundary. Historical and released records preserve entered structured fields. No medication recommendation is generated.
+
+Structured visit history adds sourced, timestamped observations and correction history to the longitudinal foundation. The UI preserves unknown, uncertain and not-documented states. Cross-visit aggregation and release rules remain pending.

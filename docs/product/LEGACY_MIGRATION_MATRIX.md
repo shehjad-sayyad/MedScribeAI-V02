@@ -16,3 +16,5 @@ This inventory uses the supplied feature brief and the source at the verified ma
 Draft autosave now extends the existing SOAP, transcript and prescription editor. First save and amendment creation remain explicit, and clinical review actions use saved revisions.
 
 Clinician verification now includes independent revision-bound co-sign, change requests and resubmission within the V02 workflow.
+
+Doctor patient context now includes classified visit-history entries and append-only corrections alongside the existing patient intake.

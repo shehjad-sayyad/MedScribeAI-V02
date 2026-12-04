@@ -4,11 +4,11 @@ Baseline `3cecabfbe8ca07d103f26b7500a606ea0ac69b66`. Existing functionality is s
 
 | Task | Requirement | Status | Evidence or next step |
 | --- | --- | --- | --- |
-| 01 | Independent reviewer reassignment | IN_PROGRESS | See the reviewer workflow checkpoint below. |
-| 02 | Reviewer-side evidence browsing | IN_PROGRESS | See the reviewer workflow checkpoint below. |
+| 01 | Independent reviewer reassignment | IMPLEMENTED_NOT_FULLY_TESTED | Local migration, Doctor form and authorization tests. Browser reassignment remains open. |
+| 02 | Reviewer-side evidence browsing | PARTIALLY_IMPLEMENTED | Scoped citations and correction history. Document bytes and audio timestamps remain open. |
 | 03 | Autosave conflict recovery and synchronization | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 04 | Complete structured prescriptions | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
-| 05 | Structured patient medical history | NOT_STARTED | Implement and verify the task before marking complete. |
+| 05 | Structured patient medical history | PARTIALLY_IMPLEMENTED | Local per-visit history and append-only corrections. See the structured history checkpoint. |
 | 06 | Medication and allergy management | NOT_STARTED | Implement and verify the task before marking complete. |
 | 07 | Advanced vitals and BMI | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 08 | Historical vitals comparison | NOT_STARTED | Implement and verify the task before marking complete. |
@@ -80,3 +80,11 @@ Verified reviewer checkpoint commit: `29926a0f18fbc43f7fcaec19b52934de95b114b1`.
 ## Prescription fields checkpoint
 
 Task 04 extends the existing editor and released record display with generic name, separate strength/dose/duration units, and paired positive quantity and quantity unit. Migration 039 extends the existing database validator and keeps older JSON medication entries compatible. The author and patient authorization paths remain unchanged. Configurable limits, separate prescribing metadata and dedicated prescription print remain open.
+
+Prescription checkpoint commit: `95c0bebca05eb1c619452267b46318d50e993a51`. Lint, TypeScript, build, 8 unit tests, 184 pgTAP assertions and 9 Playwright tests passed. Patient-release assertions confirm the generic name and quantity.
+
+## Structured visit history checkpoint
+
+Task 05 adds an internal Doctor panel for complaint, symptoms, duration, negative findings, chronic conditions, previous illness, surgical/family/social history, and observations. Local migration 040 records documentation state, source, author, timestamps and append-only corrections. Assigned-doctor access and encounter locking are enforced in PostgreSQL. Existing intake remains separate. Broader cross-visit and patient-facing structured history are pending.
+
+Task 05 database verification passed 188 assertions, including a persisted explicit unknown, append-only correction, rejection of a stale correction and patient read denial. UI display is capped to the 40 most recent entries on the selected encounter.

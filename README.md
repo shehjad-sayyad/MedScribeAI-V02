@@ -129,3 +129,5 @@ Clinic administrators can require a co-sign for new submissions in **Clinic → 
 The reviewer receives a limited projection of the assigned draft and does not receive direct chart, transcript or document access through this feature. The clinic policy applies when a draft enters review. Existing submissions keep their approval path, including an assigned co-sign if one was requested. Co-signing is an internal approval.
 
 In the Doctor editor, medication entries can include a generic name, separate units, and a dispensing quantity. Enter the quantity and its unit together. The authorized reviewer and released-record views show the saved fields.
+
+Doctors can add structured history under the visit's patient context. Unknown, uncertain and not-documented values are explicit. The stored source and timestamp remain visible when an entry is corrected. History entries in this panel are scoped to the assigned visit and remain internal.
