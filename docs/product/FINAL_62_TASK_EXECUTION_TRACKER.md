@@ -92,3 +92,9 @@ Task 05 database verification passed 188 assertions, including a persisted expli
 ## Medication and allergy registry checkpoint
 
 Task 06 adds current, previous and uncertain medication entries, reported and verified allergy states, reactions, optional documented severity, provenance, and append-only reconciliation. Migration 041 scopes patient-linked rows to the selected visit's clinic and branch through assigned-doctor authorization. Cross-branch history, timeline aggregation and patient release projections remain open. Database tests cover read denial, type validation and stale reconciliation.
+
+Registry checkpoint commit: `a09cf80c339e51cad04161682b0f469fe941d307`. Local lint, types, build, 8 unit tests, 194 database assertions and 9 Playwright tests passed.
+
+## Extended vitals checkpoint
+
+Tasks 07 and 08 now include height in centimeters, weight in kilograms, calculated BMI when both values are present, source and timestamp, and append-only correction history. Migration 042 retains the previous vitals API and measurements. The Doctor view loads earlier measurements only from assigned visits the doctor can already access, and displays a bounded recent set. Longitudinal charts, a richer comparison model, and complete responsive acceptance remain outstanding.

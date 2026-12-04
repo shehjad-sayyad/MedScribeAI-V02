@@ -37,11 +37,84 @@ const vitalFields = [
   ["temperature_c", "Temperature (°C)", 1, 80, 0.1],
   ["oxygen_percent", "Oxygen saturation (%)", 0, 100, 1],
   ["respiratory_rate", "Respiratory rate (breaths/min)", 1, 300, 1],
+  ["height_cm", "Height (cm)", 20, 300, 0.1],
+  ["weight_kg", "Weight (kg)", 0.1, 700, 0.1],
 ] as const;
-type VitalRow = { id: string; recorded_at: string } & Record<
-  (typeof vitalFields)[number][0],
-  number | null
->;
+const vitalSources = {
+  clinician_measured: "Clinician measured",
+  patient_report: "Patient report",
+  existing_record: "Existing record",
+  not_documented: "Not documented",
+};
+const vitalColumns =
+  "id, visit_id, recorded_at, systolic_mmhg, diastolic_mmhg, pulse_bpm, temperature_c, oxygen_percent, respiratory_rate, height_cm, weight_kg, bmi, measurement_source, replaces";
+type VitalRow = {
+  id: string;
+  visit_id: string;
+  recorded_at: string;
+  bmi: number | null;
+  measurement_source: keyof typeof vitalSources;
+  replaces: string | null;
+} & Record<(typeof vitalFields)[number][0], number | null>;
+
+function VitalInputs({ row }: { row?: VitalRow }) {
+  return (
+    <>
+      {row && <input type="hidden" name="previous" value={row.id} />}
+      <label className="block text-sm">
+        Measurement source
+        <select
+          name="measurement_source"
+          className="field"
+          defaultValue={row?.measurement_source ?? "clinician_measured"}
+        >
+          {Object.entries(vitalSources).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {vitalFields.map(([name, label, min, max, step]) => (
+          <label key={name} className="text-sm">
+            {label}
+            <input
+              className="field"
+              name={name}
+              type="number"
+              min={min}
+              max={max}
+              step={step}
+              defaultValue={row?.[name] ?? undefined}
+            />
+          </label>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function VitalMeasurements({ row }: { row: VitalRow }) {
+  return (
+    <dl className="grid grid-cols-2 gap-2 text-sm">
+      {vitalFields
+        .filter(([key]) => row[key] !== null)
+        .map(([key, label]) => (
+          <div key={key}>
+            <dt>{label}</dt>
+            <dd>{row[key]}</dd>
+          </div>
+        ))}
+      {row.bmi !== null && (
+        <div>
+          <dt>BMI (kg/m²)</dt>
+          <dd>{row.bmi}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
 
 type Route = "reception" | "patient" | "doctor";
 type Context = {
@@ -1262,14 +1335,36 @@ export async function CareWorkspace({
     route === "doctor" && selected
       ? await client
           .from("care_visit_vitals")
-          .select(
-            "id, recorded_at, systolic_mmhg, diastolic_mmhg, pulse_bpm, temperature_c, oxygen_percent, respiratory_rate",
-          )
+          .select(vitalColumns)
           .eq("visit_id", selected.id)
           .order("recorded_at", { ascending: false })
           .order("id")
           .limit(10)
       : null;
+  const currentVitals = (vitalRecords?.data ?? []) as VitalRow[];
+  const supersededVitals = new Set(
+    currentVitals.flatMap((row) => row.replaces ?? []),
+  );
+  const previousVisitIds = (previousResponse?.data ?? []).map(
+    (visit) => visit.id,
+  );
+  const previousVitals =
+    route === "doctor" && previousVisitIds.length
+      ? await client
+          .from("care_visit_vitals")
+          .select(vitalColumns)
+          .in("visit_id", previousVisitIds)
+          .order("recorded_at", { ascending: false })
+          .order("id")
+          .limit(25)
+      : null;
+  if (previousVitals?.error)
+    throw new Error("Prior vitals could not be loaded");
+  const latestPriorVitals = new Map<string, VitalRow>();
+  for (const row of (previousVitals?.data ?? []) as VitalRow[]) {
+    if (!latestPriorVitals.has(row.visit_id))
+      latestPriorVitals.set(row.visit_id, row);
+  }
   if (vitalRecords?.error)
     throw new Error("Visit observations could not be loaded");
 
@@ -1879,43 +1974,60 @@ export async function CareWorkspace({
                   visit={selected.id}
                   label="Save vitals"
                 >
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {vitalFields.map(([name, label, min, max, step]) => (
-                      <label key={name} className="text-sm">
-                        {label}
-                        <input
-                          className={textBox}
-                          name={name}
-                          type="number"
-                          min={min}
-                          max={max}
-                          step={step}
-                        />
-                      </label>
-                    ))}
-                  </div>
+                  <VitalInputs />
                 </Form>
               )}
-              {((vitalRecords?.data ?? []) as VitalRow[]).map((row) => (
+              {currentVitals.map((row) => (
                 <div
                   key={row.id}
-                  className="border-t border-border pt-2 text-sm"
+                  className="space-y-2 border-t border-border pt-2 text-sm"
                 >
                   <p className="font-semibold">
-                    {date.format(new Date(row.recorded_at))}
+                    {date.format(new Date(row.recorded_at))} ·{" "}
+                    {vitalSources[row.measurement_source]}
+                    {supersededVitals.has(row.id) && " · Superseded"}
                   </p>
-                  <dl className="grid gap-2 sm:grid-cols-2">
-                    {vitalFields
-                      .filter(([key]) => row[key] !== null)
-                      .map(([key, label]) => (
-                        <div key={key}>
-                          <dt>{label}</dt>
-                          <dd>{row[key]}</dd>
-                        </div>
-                      ))}
-                  </dl>
+                  <VitalMeasurements row={row} />
+                  {!supersededVitals.has(row.id) &&
+                    !history.some((item) =>
+                      ["approved", "released"].includes(item.status ?? ""),
+                    ) && (
+                      <details>
+                        <summary className="cursor-pointer font-semibold">
+                          Correct these measurements
+                        </summary>
+                        <Form
+                          route={route}
+                          action="vitals"
+                          location={location}
+                          visit={selected.id}
+                          label="Save corrected vitals"
+                        >
+                          <VitalInputs row={row} />
+                        </Form>
+                      </details>
+                    )}
                 </div>
               ))}
+              {latestPriorVitals.size > 0 && (
+                <section className="space-y-2 border-t border-border pt-3">
+                  <h3 className="font-semibold">
+                    Latest measurements from earlier assigned visits
+                  </h3>
+                  {Array.from(latestPriorVitals.values()).map((row) => (
+                    <details
+                      key={row.id}
+                      className="rounded border border-border p-2"
+                    >
+                      <summary className="cursor-pointer text-sm">
+                        {date.format(new Date(row.recorded_at))} ·{" "}
+                        {vitalSources[row.measurement_source]}
+                      </summary>
+                      <VitalMeasurements row={row} />
+                    </details>
+                  ))}
+                </section>
+              )}
             </section>
           )}
           {["in_consultation", "completed"].includes(selected.status) && (

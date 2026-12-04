@@ -465,11 +465,9 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       ).toBeVisible();
 
       await doctor.getByText("Record allergy", { exact: true }).click();
-      const allergyForm = doctor
-        .locator("form")
-        .filter({
-          has: doctor.getByRole("button", { name: "Add allergy entry" }),
-        });
+      const allergyForm = doctor.locator("form").filter({
+        has: doctor.getByRole("button", { name: "Add allergy entry" }),
+      });
       await allergyForm
         .locator('[name="substance"]')
         .fill("Synthetic allergen");
@@ -481,8 +479,11 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         doctor.getByText("Synthetic allergen · reported", { exact: true }),
       ).toBeVisible();
       await doctor.locator('input[name="temperature_c"]').fill("36.8");
+      await doctor.locator('input[name="height_cm"]').fill("175");
+      await doctor.locator('input[name="weight_kg"]').fill("70");
       await doctor.getByRole("button", { name: "Save vitals" }).click();
       await expect(doctor.getByText("36.8", { exact: true })).toBeVisible();
+      await expect(doctor.getByText("22.9", { exact: true })).toBeVisible();
       await captureP0(
         doctor,
         doctor.locator("section").filter({

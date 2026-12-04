@@ -262,7 +262,7 @@ export async function saveCare(form: FormData) {
               .multipleOf(step)
               .parse(raw);
           };
-          return client.rpc("care_record_vitals", {
+          return client.rpc("care_record_extended_vitals", {
             visit: id("visit"),
             systolic: value("systolic_mmhg", 1, 400),
             diastolic: value("diastolic_mmhg", 1, 400),
@@ -270,6 +270,17 @@ export async function saveCare(form: FormData) {
             temperature: value("temperature_c", 1, 80, 0.1),
             oxygen: value("oxygen_percent", 0, 100),
             breaths: value("respiratory_rate", 1, 300),
+            height: value("height_cm", 20, 300, 0.1),
+            weight: value("weight_kg", 0.1, 700, 0.1),
+            source: z
+              .enum([
+                "clinician_measured",
+                "patient_report",
+                "existing_record",
+                "not_documented",
+              ])
+              .parse(form.get("measurement_source")),
+            previous: optional("previous"),
           });
         }
         case "consultation-language":

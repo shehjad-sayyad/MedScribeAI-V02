@@ -135,3 +135,8 @@ Added a Doctor patient-context panel for categorized visit history with provenan
 
 The Doctor workspace now records sourced medication and allergy entries for the patient and branch. Reconciliation preserves earlier entries and rejects a second change to a superseded row. The clinic database records the actor and audits writes. No automated allergy or medication inference is performed.
 - Lint, TypeScript, production build, 8 unit tests, 194 PostgreSQL assertions and all 9 Playwright tests passed. The browser workflow records a reported allergy with unknown severity. The database tests verify reconciliation history, stale writes and patient read denial.
+
+## Extended vitals and earlier measurements
+
+Added source, height, weight, calculated BMI and append-only correction history. The Doctor workspace displays a bounded set of earlier measurements from assigned visits. The new migration keeps earlier vitals and the existing API compatible. The application does not infer a clinical finding from BMI or missing values.
+- Lint, TypeScript, production build, 8 unit tests, 198 pgTAP assertions and 9 Playwright tests passed. The browser scenario persisted height, weight and the computed BMI while retaining the original cross-role release flow.

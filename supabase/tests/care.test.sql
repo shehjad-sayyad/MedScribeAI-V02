@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(116);
+select plan(120);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
@@ -68,6 +68,12 @@ select throws_ok($$select care_save_patient_registry(current_setting('care_test.
 select throws_ok($$select care_save_patient_registry(current_setting('care_test.visit')::uuid,'medication','Synthetic medication','current','Fixture','mild','clinician',null)$$,'23514',null,'allergy severity cannot be applied to medication');
 select lives_ok($$select care_record_vitals(current_setting('care_test.visit')::uuid,120,80,70,36.8,99,14)$$,'assigned doctor records vitals');
 select is((select oxygen_percent::integer from care_visit_vitals),99,'assigned doctor sees persisted units');
+select lives_ok($$select care_record_extended_vitals(current_setting('care_test.visit')::uuid,null,null,null,null,null,null,175,70,'clinician_measured',null)$$,'height and weight can be recorded without unrelated measurements');
+select is((select bmi::text from care_visit_vitals where height_cm=175),'22.9','BMI uses measured height and weight');
+select set_config('care_test.vitals',(select id::text from care_visit_vitals where height_cm=175),true) as vital_id \gset
+select lives_ok($$select care_record_extended_vitals(current_setting('care_test.visit')::uuid,null,null,null,null,null,null,175,72,'patient_report',current_setting('care_test.vitals')::uuid)$$,'vitals correction preserves the prior measurement row');
+select throws_ok($$select care_record_extended_vitals(current_setting('care_test.visit')::uuid,null,null,null,null,null,null,175,75,'patient_report',current_setting('care_test.vitals')::uuid)$$,'23514',null,'a superseded set cannot be corrected twice');
+
 select lives_ok($$select care_set_consultation_language(current_setting('care_test.visit')::uuid,'mul')$$,'assigned clinician can record a mixed-language consultation');
 select is((select language from care_consultation_language),'mul','consultation language persists');
 select lives_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,0,0,'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript','[]'::jsonb)$$,'doctor saves a manual SOAP draft');
