@@ -113,3 +113,10 @@ Lint, TypeScript, production build, eight unit tests and nine Playwright tests p
 - Added clinic-level policy, same-branch independent reviewer assignment, restricted reviewer preview, change requests, resubmission and approval. The database prevents the author from approving an assigned co-sign and prevents stale reviewer decisions.
 - Local PostgreSQL verification passed 174 assertions including policy enforcement, scoped reviewer visibility, separation of duties, change requests, resubmission and release. Hosted operations remain deferred under the updated brief.
 - Lint, strict TypeScript, production build, 8 unit tests and all 9 Playwright tests passed. The cross-role browser test verifies saving the clinic setting, inviting a separate reviewer, assigning the saved revision, co-signing, and releasing the record to the patient.
+
+## Reviewer workflow and execution tracker
+
+- Established the [62-task tracker](docs/product/FINAL_62_TASK_EXECUTION_TRACKER.md). Added revision-bound reassignment, reason history and in-app notices. Reviewer evidence access covers recorded claims, source excerpts and corrections on the currently assigned version.
+- Added an explicit autosave refresh control to load the saved review and evidence panel without performing another write.
+- Local PostgreSQL verification passed 181 assertions. The new checks include authorized reassignment, denied former-reviewer decisions and evidence access, replacement notification and exact recorded citation projection. Hosted operations remain deferred.
+- Lint, TypeScript, production build, eight unit tests and all nine Playwright tests passed. The author refreshed the saved draft, the assigned reviewer opened the stored intake citation, and the patient received the subsequently released record.

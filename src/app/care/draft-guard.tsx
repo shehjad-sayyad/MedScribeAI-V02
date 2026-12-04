@@ -181,10 +181,13 @@ export function DraftGuard({ autosave }: { autosave: boolean }) {
         </button>
       )}
       {status === "saved" && (
-        <p className="text-muted-foreground">
-          Use Save draft to refresh the review panel before reviewing the saved
-          version.
-        </p>
+        <button
+          type="button"
+          className="button button-outline mt-2"
+          onClick={() => window.location.reload()}
+        >
+          Refresh review and evidence
+        </button>
       )}
     </div>
   );

@@ -1,0 +1,76 @@
+# Final 62-task execution tracker
+
+Baseline `3cecabfbe8ca07d103f26b7500a606ea0ac69b66`. Existing functionality is summarized in the [completion matrix](FINAL_COMPLETION_MATRIX.md) and [USP matrix](USP_IMPLEMENTATION_MATRIX.md). Partial means a related feature exists and acceptance still needs per-task verification.
+
+| Task | Requirement | Status | Evidence or next step |
+| --- | --- | --- | --- |
+| 01 | Independent reviewer reassignment | IN_PROGRESS | See the reviewer workflow checkpoint below. |
+| 02 | Reviewer-side evidence browsing | IN_PROGRESS | See the reviewer workflow checkpoint below. |
+| 03 | Autosave conflict recovery and synchronization | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 04 | Complete structured prescriptions | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 05 | Structured patient medical history | NOT_STARTED | Implement and verify the task before marking complete. |
+| 06 | Medication and allergy management | NOT_STARTED | Implement and verify the task before marking complete. |
+| 07 | Advanced vitals and BMI | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 08 | Historical vitals comparison | NOT_STARTED | Implement and verify the task before marking complete. |
+| 09 | Advanced audio recording controls | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 10 | Transcript timestamps and speaker labels | NOT_STARTED | Implement and verify the task before marking complete. |
+| 11 | Complete Bento SOAP workstation | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 12 | Manual ICD-10 clinical coding | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 13 | Complete Clinical Safety Copilot | NOT_STARTED | Implement and verify the task before marking complete. |
+| 14 | Expanded synthetic clinical scenarios | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 15 | Advanced encounter history | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 16 | Clinical document version comparison | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 17 | Clinical Hallucination Detection foundation | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 18 | Complete multilingual localization | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 19 | Adaptive interview question-bank management | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 20 | Advanced evidence-linked documentation | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 21 | Longitudinal Patient Intelligence | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 22 | Clinician feedback management | NOT_STARTED | Implement and verify the task before marking complete. |
+| 23 | Cross-document clinical comparison | NOT_STARTED | Implement and verify the task before marking complete. |
+| 24 | Clinical Documentation Quality Intelligence | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 25 | Advanced appointment calendar | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 26 | Appointment waitlist management | NOT_STARTED | Implement and verify the task before marking complete. |
+| 27 | Advanced clinical and operational analytics | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 28 | Detailed billing and invoice management | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 29 | Receipts and payment statements | NOT_STARTED | Implement and verify the task before marking complete. |
+| 30 | Specialty clinical templates and favorites | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 31 | Enterprise search, filtering and pagination | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 32 | Complete notification management | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 33 | User onboarding and integrated help | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 34 | Complete account lifecycle and recovery | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 35 | Functional FHIR R4 export and validation | NOT_STARTED | Implement and verify the task before marking complete. |
+| 36 | Complete premium marketing website redesign | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 37 | Advanced animations and microinteractions | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 38 | Interactive clinical workstation demonstration | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 39 | Complete eight USP presentations | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 40 | Enhanced interactive product tour | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 41 | Final redesign of all five dashboards | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 42 | Complete authentication UI redesign | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 43 | Complete 37-competitor research and benchmarking | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 44 | Final branding and visual assets | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 45 | Public website performance optimization | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 46 | Authenticated dashboard performance optimization | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 47 | Desktop, tablet and mobile visual verification | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 48 | Accessibility and SEO verification | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 49 | Complete database migrations | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 50 | Final backend and API verification | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 51 | Final RLS and security testing | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 52 | Local backup and recovery testing | NOT_STARTED | Implement and verify the task before marking complete. |
+| 53 | Future AI integration contracts | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 54 | Complete end-to-end regression testing | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 55 | Legacy MedScribe Lite feature integration audit | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 56 | Update all project documentation | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 57 | Final completion and USP matrices | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 58 | User acceptance testing preparation | REQUIRES_USER_ACCEPTANCE | Prepare acceptance package after implementation. |
+| 59 | Final application screenshots | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 60 | Final release-candidate commit and CI verification | NOT_STARTED | Implement and verify the task before marking complete. |
+| 61 | Final source ZIP | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 62 | Prepare final GitHub pull request | NOT_STARTED | Final acceptance and CI must pass before release PR. |
+
+## Reviewer workflow checkpoint
+
+| Task | Frontend | Backend and database | Authorization | Automated evidence | Remaining acceptance |
+| --- | --- | --- | --- | --- | --- |
+| 01 | Doctor pending-review form with replacement, reason and history | Local migration 038 adds expected-reviewer reassignment, audit history and in-app notices | Assigned author only, same-branch eligible reviewer, and former reviewer loses access | pgTAP checks authorized transfer, rejected reviewer transfer, displaced decision denial and replacement notice | Browser exercise of reassignment and responsive verification |
+| 02 | Reviewer opens the evidence panel on the assigned task | Local migration 038 projects claim text, citations, correction history and source metadata | Active assignment and revision required. Whole charts, private object URLs and raw recordings remain outside the projection. | pgTAP checks exact citations and evidence revocation | Document-byte access and audio timestamps remain open |
+| 03 | Explicit refresh control after autosave | Reloads the saved page without creating another revision | Existing Doctor access and draft revision checks | Cross-role browser flow exercises autosave and reloading the evidence and review panel | Server-side revision comparison and advanced conflict resolution remain open |

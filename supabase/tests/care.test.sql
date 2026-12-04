@@ -1,14 +1,15 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(96);
+select plan(103);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
  ('c1000000-0000-4000-8000-000000000002','care-doctor@example.test',now()),
  ('c1000000-0000-4000-8000-000000000003','care-patient@example.test',now()),
  ('c1000000-0000-4000-8000-000000000004','care-outsider@example.test',now()),
- ('c1000000-0000-4000-8000-000000000006','care-reviewer@example.test',now());
+ ('c1000000-0000-4000-8000-000000000006','care-reviewer@example.test',now()),
+ ('c1000000-0000-4000-8000-000000000007','care-replacement@example.test',now());
 insert into organizations(id,name) values ('c2000000-0000-4000-8000-000000000001','Synthetic Care Test'),('c2000000-0000-4000-8000-000000000002','Other Care Test');
 insert into clinic_branches(id,organization_id,name) values
  ('c3000000-0000-4000-8000-000000000001','c2000000-0000-4000-8000-000000000001','Synthetic Care Branch'),
@@ -22,6 +23,9 @@ insert into organization_memberships(organization_id,user_id,role_id,branch_id) 
 
 insert into organization_memberships(organization_id,user_id,role_id,branch_id)
 values ('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000006','c4000000-0000-4000-8000-000000000002','c3000000-0000-4000-8000-000000000001');
+
+insert into organization_memberships(organization_id,user_id,role_id,branch_id)
+values ('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000007','c4000000-0000-4000-8000-000000000002','c3000000-0000-4000-8000-000000000001');
 
 set local role authenticated;
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
@@ -93,6 +97,18 @@ select is((select count(*) from care_cosign_inbox()),0::bigint,'reception cannot
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000006';
 select is((select count(*) from care_cosign_inbox()),1::bigint,'assigned reviewer can see the saved review projection');
 select is((select count(*) from care_records),0::bigint,'reviewer cannot access the underlying care record directly');
+select set_config('care_test.cosign_task',(select task_id::text from care_cosign_inbox()),true) as cosign_task \gset
+select set_config('care_test.cosign_revision',(select revision::text from care_cosign_inbox()),true) as cosign_revision \gset
+select ok(exists(select 1 from care_cosign_evidence(current_setting('care_test.cosign_task')::uuid) where source_excerpt='Synthetic complaint'),'assigned reviewer can read the exact intake citation');
+select throws_ok($$select care_reassign_cosign(current_setting('care_test.record')::uuid,current_setting('care_test.cosign_revision')::integer,'c1000000-0000-4000-8000-000000000006','c1000000-0000-4000-8000-000000000007','Unauthorized attempt')$$,'42501',null,'reviewer cannot reassign the authors task');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
+select lives_ok($$select care_reassign_cosign(current_setting('care_test.record')::uuid,current_setting('care_test.cosign_revision')::integer,'c1000000-0000-4000-8000-000000000006','c1000000-0000-4000-8000-000000000007','Original clinician unavailable')$$,'author reassigns the exact submitted revision');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000006';
+select is((select count(*) from care_cosign_evidence(current_setting('care_test.cosign_task')::uuid)),0::bigint,'displaced reviewer immediately loses evidence access');
+select throws_ok($$select care_decide_cosign(current_setting('care_test.cosign_task')::uuid,current_setting('care_test.cosign_revision')::integer,'approved','Stale reviewer')$$,'42501',null,'displaced reviewer cannot act');
+set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000007';
+select is((select count(*) from care_notifications where event='Independent clinical review assigned'),1::bigint,'new reviewer receives a minimal in-app notice');
+select ok(exists(select 1 from care_cosign_evidence(current_setting('care_test.cosign_task')::uuid) where correction='Revised synthetic statement'),'replacement sees correction history for the assigned record');
 select throws_ok($$select care_decide_cosign((select task_id from care_cosign_inbox()),1,'approved',null)$$,'42501',null,'reviewer cannot approve stale revision');
 select lives_ok($$select care_decide_cosign((select task_id from care_cosign_inbox()),(select revision from care_cosign_inbox()),'changes_requested','Please review the synthetic correction')$$,'reviewer can request changes');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';

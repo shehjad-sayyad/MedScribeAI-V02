@@ -88,6 +88,7 @@ export async function saveCare(form: FormData) {
       "record",
       "advance",
       "cosign-submit",
+      "cosign-reassign",
       "evidence",
       "consultation-language",
       "vitals",
@@ -252,6 +253,18 @@ export async function saveCare(form: FormData) {
               ])
               .parse(form.get("decision")),
             note: text("explanation", 1000),
+          });
+        case "cosign-reassign":
+          return client.rpc("care_reassign_cosign", {
+            record: id("record"),
+            expected: z.coerce
+              .number()
+              .int()
+              .positive()
+              .parse(form.get("revision")),
+            prior: id("prior"),
+            replacement: id("reviewer"),
+            reason: z.string().min(3).parse(text("reason", 500)),
           });
         case "cosign-submit":
           return client.rpc("care_submit_cosign", {

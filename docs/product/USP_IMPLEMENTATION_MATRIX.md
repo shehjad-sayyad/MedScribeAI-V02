@@ -29,3 +29,5 @@ Visit vitals extend the longitudinal foundation with structured observations for
 The clinical documentation foundation now persists timed edits to existing drafts using the same revision guard as manual saves. Evidence reviews remain revision-specific. Save the draft explicitly to refresh the review panel before continuing.
 
 Independent clinical co-sign adds a revision-specific human approval path to the clinical verification and documentation quality foundations. It gates approval of assigned submissions, preserves history, and uses controlled reviewer access. Broader feedback exports and document intelligence remain separate work.
+
+The claim verification and evidence foundations now provide assignment-scoped reviewer access to claim excerpts, citations, and corrections. Active-revision and reviewer checks remain in PostgreSQL. Reviewer reassignment removes access from the prior assignee.

@@ -539,7 +539,9 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
           .getByRole("status")
           .filter({ hasText: "Draft saved" }),
       ).toBeVisible();
-      await doctor.reload();
+      await doctor
+        .getByRole("button", { name: "Refresh review and evidence" })
+        .click();
       await expect(objective).toHaveValue(
         "Synthetic Objective updated by autosave",
       );
@@ -597,6 +599,17 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await reviewer.goto("/doctor/reviews");
       await expect(
         reviewer.getByText("Synthetic Assessment", { exact: true }),
+      ).toBeVisible();
+      await reviewer
+        .getByRole("link", { name: "Open assigned evidence" })
+        .click();
+      await expect(
+        reviewer.getByRole("heading", {
+          name: "Evidence for assigned revision",
+        }),
+      ).toBeVisible();
+      await expect(
+        reviewer.getByText("Synthetic complaint", { exact: true }),
       ).toBeVisible();
       await reviewer
         .getByLabel("Review comment")

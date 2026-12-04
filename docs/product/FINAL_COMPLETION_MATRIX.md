@@ -17,3 +17,5 @@ Existing clinical drafts now support debounced server autosave for SOAP, interna
 ### Independent co-sign checkpoint
 
 Clinic settings, same-branch reviewer assignment, pending review inbox, revision-bound approval, change requests, resubmission and author-visible review history are implemented locally. The assigned reviewer receives a limited note and prescription projection. Reviewer substitution on a pending task and reviewer-side source browsing remain open. The policy applies to new submissions.
+
+Reviewer reassignment now records the reason, notifies the previous and replacement reviewer, and revokes access on the old assignment. The reviewer can browse claim citations and correction history from the active review. Document references include category and page when saved. Document-byte access and audio timestamp citations are pending.

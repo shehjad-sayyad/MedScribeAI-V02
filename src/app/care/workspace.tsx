@@ -540,6 +540,10 @@ type CosignHistory = {
   review_comment: string | null;
 };
 type CosignCandidate = { id: string; name: string };
+type AssignmentDetails = {
+  reviewer: string | null;
+  history: { id: number; reason: string; happened_at: string }[];
+};
 function DoctorRecord({
   location,
   visit,
@@ -551,6 +555,7 @@ function DoctorRecord({
   documents,
   cosignCandidates,
   cosignHistory,
+  assignment,
 }: {
   location: Context;
   visit: Visit;
@@ -562,6 +567,7 @@ function DoctorRecord({
   documents: Attachment[];
   cosignCandidates: CosignCandidate[];
   cosignHistory: CosignHistory[];
+  assignment?: AssignmentDetails;
 }) {
   const next =
     record?.status === "draft"
@@ -745,6 +751,64 @@ function DoctorRecord({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+      {assignment?.history.length ? (
+        <details className="border-t border-border pt-3">
+          <summary className="cursor-pointer text-sm font-semibold">
+            Reviewer reassignment history
+          </summary>
+          <ul className="space-y-2 text-sm">
+            {assignment.history.map((item) => (
+              <li key={item.id}>
+                <time dateTime={item.happened_at}>
+                  {item.happened_at.slice(0, 10)}
+                </time>{" "}
+                · {item.reason}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {record?.status === "in_review" && assignment?.reviewer && (
+        <section className="space-y-2 rounded-lg border border-border p-4">
+          <h3 className="font-semibold">Reassign independent reviewer</h3>
+          <p className="text-sm text-muted-foreground">
+            Use this when the assigned doctor is unavailable. The previous
+            reviewer loses access immediately.
+          </p>
+          {cosignCandidates.some(
+            (candidate) => candidate.id !== assignment.reviewer,
+          ) ? (
+            <Form
+              route="doctor"
+              action="cosign-reassign"
+              location={location}
+              visit={visit.id}
+              label="Reassign reviewer"
+            >
+              <input type="hidden" name="record" value={record.id} />
+              <input type="hidden" name="revision" value={record.revision} />
+              <input type="hidden" name="prior" value={assignment.reviewer} />
+              <Select
+                name="reviewer"
+                label="Replacement reviewer"
+                options={cosignCandidates.filter(
+                  (candidate) => candidate.id !== assignment.reviewer,
+                )}
+              />
+              <TextArea
+                name="reason"
+                label="Reassignment reason"
+                required
+                max={500}
+              />
+            </Form>
+          ) : (
+            <p className="text-sm">
+              No other eligible doctor is available in this branch.
+            </p>
+          )}
         </section>
       )}
       {record?.status === "draft" && cosignCandidates.length > 0 && (
@@ -1161,16 +1225,23 @@ export async function CareWorkspace({
     throw new Error("Visit documentation could not be loaded");
   const intake = intakeResponse?.data as Intake | null;
   const history = (recordResponse?.data ?? []) as RecordRow[];
-  const [candidateResponse, cosignResponse] =
+  const [candidateResponse, cosignResponse, assignmentResponse] =
     route === "doctor" && selected && history[0]
       ? await Promise.all([
-          history[0].status === "draft"
+          ["draft", "in_review"].includes(history[0].status ?? "")
             ? client.rpc("care_cosign_candidates", { visit: selected.id })
             : null,
           client.rpc("care_cosign_history", { record: history[0].id }),
+          client.rpc("care_cosign_assignment_details", {
+            record: history[0].id,
+          }),
         ])
-      : [null, null];
-  if (candidateResponse?.error || cosignResponse?.error)
+      : [null, null, null];
+  if (
+    candidateResponse?.error ||
+    cosignResponse?.error ||
+    assignmentResponse?.error
+  )
     throw new Error("Independent review details could not be loaded");
 
   const vitalRecords =
@@ -1852,6 +1923,9 @@ export async function CareWorkspace({
                 (candidateResponse?.data ?? []) as CosignCandidate[]
               }
               cosignHistory={(cosignResponse?.data ?? []) as CosignHistory[]}
+              assignment={
+                assignmentResponse?.data as AssignmentDetails | undefined
+              }
             />
           )}
         </div>

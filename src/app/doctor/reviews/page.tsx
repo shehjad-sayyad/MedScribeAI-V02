@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { z } from "zod";
 import { notFound, redirect } from "next/navigation";
 import { RecordView, type RecordRow } from "@/app/care/workspace";
 import { createClient } from "@/lib/supabase/server";
@@ -20,10 +21,26 @@ type Review = Pick<
   branch: string;
 };
 
+type Evidence = {
+  claim_id: string;
+  section: string;
+  claim_text: string;
+  decision: string | null;
+  review_revision: number | null;
+  source_kind: string | null;
+  source_reference: string | null;
+  source_excerpt: string | null;
+  span_start: number | null;
+  span_length: number | null;
+  document_page: number | null;
+  correction: string | null;
+  reviewed_at: string | null;
+};
+
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ result?: string }>;
+  searchParams: Promise<{ result?: string; evidence?: string }>;
 }) {
   const client = await createClient();
   if (!client || !(await client.auth.getUser()).data.user) redirect("/login");
@@ -42,7 +59,18 @@ export default async function Page({
 
   if (error) throw new Error("Independent reviews could not be loaded");
   const reviews = (data ?? []) as Review[];
-  const { result } = await searchParams;
+  const { result, evidence: selected } = await searchParams;
+  const task = z.uuid().safeParse(selected);
+  if (
+    selected &&
+    (!task.success || !reviews.some((item) => item.task_id === task.data))
+  )
+    notFound();
+  const source = task.success
+    ? await client.rpc("care_cosign_evidence", { task: task.data })
+    : null;
+  if (source?.error) throw new Error("Review evidence could not be loaded");
+  const evidence = (source?.data ?? []) as Evidence[];
 
   return (
     <section className="wrap space-y-6 py-8">
@@ -89,6 +117,52 @@ export default async function Page({
               instructions: "",
             }}
           />
+          {selected === review.task_id ? (
+            <section className="space-y-3 rounded-lg border border-border p-3">
+              <h3 className="font-semibold">Evidence for assigned revision</h3>
+              {!evidence.length && (
+                <p className="text-sm">
+                  No claim citations are recorded for this review.
+                </p>
+              )}
+              {evidence.map((item) => (
+                <article
+                  key={`${item.claim_id}-${item.reviewed_at}`}
+                  className="space-y-1 border-t border-border pt-2 text-sm"
+                >
+                  <p className="font-semibold">
+                    {item.section} · {item.claim_text}
+                  </p>
+                  <p>
+                    {item.decision ?? "Unreviewed"}
+                    {item.review_revision &&
+                      ` · Draft revision ${item.review_revision}`}
+                  </p>
+                  {item.source_kind && (
+                    <p>
+                      {item.source_kind} {item.source_reference}{" "}
+                      {item.document_page && `· Page ${item.document_page}`}
+                      {item.span_start &&
+                        ` · Transcript span at ${item.span_start}, length ${item.span_length}`}
+                    </p>
+                  )}
+                  {item.source_excerpt && (
+                    <blockquote className="whitespace-pre-wrap break-words border-l-2 border-primary pl-3">
+                      {item.source_excerpt}
+                    </blockquote>
+                  )}
+                  {item.correction && <p>Correction: {item.correction}</p>}
+                </article>
+              ))}
+            </section>
+          ) : (
+            <Link
+              className="text-primary underline"
+              href={`/doctor/reviews?evidence=${review.task_id}`}
+            >
+              Open assigned evidence
+            </Link>
+          )}
           <form action={decideReview} className="space-y-3">
             <input type="hidden" name="task" value={review.task_id} />
             <input type="hidden" name="expected" value={review.revision} />
