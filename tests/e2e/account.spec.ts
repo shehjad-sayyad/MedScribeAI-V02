@@ -40,6 +40,7 @@ async function openEmailLink(
   request: APIRequestContext,
   email: string,
   subject: string,
+  minimumMatches = 1,
 ) {
   let verificationUrl = "";
   await expect
@@ -52,10 +53,12 @@ async function openEmailLink(
         if (!response.ok()) return "";
         const result: { messages: { ID: string; Subject: string }[] | null } =
           await response.json();
-        const matching = result.messages?.find((message) =>
-          message.Subject.toLowerCase().includes(subject),
-        );
-        if (!matching) return "";
+        const matches =
+          result.messages?.filter((message) =>
+            message.Subject.toLowerCase().includes(subject),
+          ) ?? [];
+        if (matches.length < minimumMatches) return "";
+        const [matching] = matches;
         const details = await request.get(
           new URL(`/api/v1/message/${matching.ID}`, mailOrigin!).href,
         );
@@ -87,7 +90,7 @@ async function startAccount(
   password: string,
 ) {
   await page.goto("/register");
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Create patient account" }).click();
   await expect(page.getByRole("status")).toContainText("Check your email");
@@ -130,7 +133,7 @@ test("confirm account, request onboarding, reset password and enroll TOTP", asyn
   await expect(
     page.getByRole("heading", { name: "Forgot password" }),
   ).toBeVisible();
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Send reset link" }).click();
   await expect(page.getByRole("status")).toContainText("check your email");
   await openEmailLink(page, request, email, "reset your password");
@@ -140,7 +143,7 @@ test("confirm account, request onboarding, reset password and enroll TOTP", asyn
   await expect(
     page.getByText("Password updated. Sign in with your new password."),
   ).toBeVisible();
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill(newPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText(`${organization} · pending`)).toBeVisible();
@@ -151,11 +154,56 @@ test("confirm account, request onboarding, reset password and enroll TOTP", asyn
   expect(platform?.status()).toBe(404);
 });
 
+test("an unverified account can request a new verification email and sign in", async ({
+  page,
+  request,
+}) => {
+  test.skip(!mailOrigin, "Requires local Supabase Auth and Mailpit.");
+  const email = `synthetic-${randomUUID()}@example.test`;
+  const password = randomUUID();
+  await page.goto("/register");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Create patient account" }).click();
+  await expect(page.getByRole("status")).toContainText("Check your email");
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByText("Sign-in was unsuccessful.", { exact: false }),
+  ).toBeVisible();
+  await page.goto("/auth/callback/signup?code=invalid");
+  await expect(
+    page.getByText("The email link is invalid or expired.", { exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Account email to verify").fill(email);
+  // Match the local Auth confirmation resend cooldown in supabase/config.toml.
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  await page.getByRole("button", { name: "Send verification link" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "check your email for a new link",
+  );
+  await openEmailLink(page, request, email, "confirm your email address", 2);
+  await expect(
+    page.getByRole("heading", { name: "Account workspace" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Account workspace" }),
+  ).toBeVisible();
+});
+
 test("public demo request is accepted by the database", async ({ page }) => {
   test.skip(!mailOrigin, "Requires the local Supabase stack.");
   await page.goto("/demo");
   await page.getByLabel("Name").fill("Synthetic Demo Tester");
-  await page.getByLabel("Email").fill(`synthetic-${randomUUID()}@example.test`);
+  await page
+    .getByLabel("Email", { exact: true })
+    .fill(`synthetic-${randomUUID()}@example.test`);
   await page
     .getByLabel("Message")
     .fill("Please demonstrate the synthetic clinic workflow.");
@@ -393,8 +441,12 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
 
       await patient.getByLabel("Chief complaint").fill("Synthetic complaint");
       await patient.getByLabel("Symptoms").fill("Synthetic symptoms");
-      await patient.getByRole("checkbox", { name: /I confirm/ }).check();
+      const intakeConsent = patient.getByRole("checkbox", {
+        name: /I confirm/,
+      });
+      await intakeConsent.check();
       await patient.getByRole("button", { name: "Confirm intake" }).click();
+      await expect(intakeConsent).not.toBeChecked();
       await expect(patient.getByText("Changes saved.")).toBeVisible();
 
       if (process.env.E2E_CARE_STORAGE === "true") {
@@ -407,6 +459,7 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
           (response) =>
             new URL(response.url()).pathname === "/api/care/documents" &&
             response.request().method() === "POST",
+          { timeout: 12000 },
         );
         await patient
           .getByRole("button", { name: "Upload private document" })
@@ -566,6 +619,51 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
           doctor.getByRole("link", { name: /^Download recording/ }),
         ).toHaveCount(0);
       }
+      const segments = doctor.locator("#transcript-segments");
+      const newSegment = segments.locator("form").filter({
+        has: doctor.getByRole("button", { name: "Add transcript segment" }),
+      });
+      await newSegment.getByLabel("Speaker label").selectOption("patient");
+      await newSegment
+        .getByLabel("Manual timestamp (elapsed seconds)")
+        .fill("12");
+      await newSegment
+        .getByLabel("Original segment text")
+        .fill("Synthetic नमस्कार");
+      await newSegment
+        .getByRole("button", { name: "Add transcript segment" })
+        .click();
+      const savedSegment = segments.getByText("Segment 1 · patient · 12s", {
+        exact: true,
+      });
+      await savedSegment.click({ timeout: 8000 });
+      const revisionForm = segments
+        .locator("details")
+        .filter({ hasText: "Segment 1 · patient · 12s" });
+      await revisionForm
+        .getByLabel("Corrected segment text")
+        .fill("Synthetic सुधारणा", { timeout: 8000 });
+      await revisionForm
+        .getByLabel("Manual timestamp (elapsed seconds)")
+        .fill("13");
+      await revisionForm
+        .getByRole("button", { name: "Save segment revision" })
+        .click();
+      const revisedSegment = segments
+        .locator("details")
+        .filter({ hasText: "Segment 1 · patient · 13s" });
+      await expect(revisedSegment).toBeVisible();
+      const historyLink = revisedSegment.getByRole("link", {
+        name: "View segment 1 history",
+      });
+      if (!(await historyLink.isVisible()))
+        await revisedSegment.locator("summary").click();
+      await historyLink.click({ timeout: 8000 });
+      const versions = segments.locator("#transcript-version-history");
+      await expect(versions.getByText("Synthetic नमस्कार")).toBeVisible();
+      await expect(versions.getByText("Synthetic सुधारणा")).toBeVisible();
+      await segments.getByLabel("Search transcript segments").fill("नमस्कार");
+      await expect(revisedSegment).toBeVisible();
       for (const field of ["Subjective", "Objective", "Assessment", "Plan"])
         await doctor
           .getByLabel(field, { exact: true })

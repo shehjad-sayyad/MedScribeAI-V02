@@ -5,6 +5,7 @@ import {
   prescriptionFields,
   type PrescriptionFields,
 } from "@/lib/prescription-fields";
+import { TranscriptSegmentSearch } from "./transcript-segment-search";
 import { TranscriptEditor } from "./transcript-editor";
 import { VisitInterview, type InterviewRun } from "./interview";
 import type { InterviewQuestion } from "@/lib/interview";
@@ -183,7 +184,18 @@ type Intake = {
   allergies: string;
   history: string;
 };
+type TranscriptSegment = {
+  position: number;
+  revision: number;
+  speaker: string;
+  elapsed_seconds: number | null;
+  original_text: string;
+  corrected_text: string | null;
+  recorded_at: string;
+};
+
 export type CareQuery = {
+  transcriptHistory?: string;
   branch?: string;
   visit?: string;
   result?: string;
@@ -608,6 +620,78 @@ type AssignmentDetails = {
   reviewer: string | null;
   history: { id: number; reason: string; happened_at: string }[];
 };
+function TranscriptSegmentForm({
+  location,
+  visit,
+  position,
+  segment,
+}: {
+  location: Context;
+  visit: string;
+  position: number;
+  segment?: TranscriptSegment;
+}) {
+  return (
+    <Form
+      route="doctor"
+      action="transcript-segment"
+      location={location}
+      visit={visit}
+      label={segment ? "Save segment revision" : "Add transcript segment"}
+    >
+      <input type="hidden" name="position" value={position} />
+      <input
+        type="hidden"
+        name="segment-revision"
+        value={segment?.revision ?? 0}
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm">
+          Speaker label
+          <select
+            name="speaker"
+            className="field"
+            defaultValue={segment?.speaker ?? "unknown"}
+          >
+            <option value="unknown">Unknown</option>
+            <option value="clinician">Clinician</option>
+            <option value="patient">Patient</option>
+            <option value="interpreter">Interpreter</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          Manual timestamp (elapsed seconds)
+          <input
+            name="elapsed"
+            className="field"
+            type="number"
+            min={0}
+            max={86400}
+            defaultValue={segment?.elapsed_seconds ?? undefined}
+          />
+        </label>
+      </div>
+      {!segment && (
+        <TextArea
+          name="original"
+          label="Original segment text"
+          max={2000}
+          required
+        />
+      )}
+      {segment && (
+        <TextArea
+          name="correction"
+          label="Corrected segment text"
+          value={segment.corrected_text ?? ""}
+          max={2000}
+        />
+      )}
+    </Form>
+  );
+}
+
 function DoctorRecord({
   location,
   visit,
@@ -1318,6 +1402,39 @@ export async function CareWorkspace({
       : null;
   if (visitHistory?.error)
     throw new Error("Structured history could not be loaded");
+
+  const transcriptPosition =
+    typeof query.transcriptHistory === "string" &&
+    /^[1-9]\d{0,2}$/.test(query.transcriptHistory)
+      ? Number(query.transcriptHistory)
+      : null;
+  const [transcriptResponse, transcriptVersionsResponse] =
+    route === "doctor" && selected
+      ? await Promise.all([
+          client.rpc("care_current_transcript_segments", {
+            visit: selected.id,
+          }),
+          transcriptPosition
+            ? client
+                .from("care_transcript_segments")
+                .select("*")
+                .eq("visit_id", selected.id)
+                .eq("position", transcriptPosition)
+                .order("revision", { ascending: false })
+                .limit(20)
+            : null,
+        ])
+      : [null, null];
+  if (transcriptResponse?.error || transcriptVersionsResponse?.error)
+    throw new Error("Transcript segments could not be loaded");
+  const transcriptSegments = (transcriptResponse?.data ??
+    []) as TranscriptSegment[];
+  const transcriptVersions = (transcriptVersionsResponse?.data ??
+    []) as TranscriptSegment[];
+  const nextTranscriptPosition = (transcriptSegments.at(-1)?.position ?? 0) + 1;
+  const transcriptEditable = !history.some((record) =>
+    ["in_review", "approved", "released"].includes(record.status ?? ""),
+  );
 
   const [candidateResponse, cosignResponse, assignmentResponse] =
     route === "doctor" && selected && history[0]
@@ -2074,23 +2191,137 @@ export async function CareWorkspace({
             </section>
           )}
           {["in_consultation", "completed"].includes(selected.status) && (
-            <DoctorRecord
-              location={location}
-              visit={selected}
-              record={history[0]}
-              history={history}
-              intake={intake}
-              evidence={(evidenceResponse?.data ?? []) as EvidenceReview[]}
-              claims={(claimResponse?.data ?? []) as Claim[]}
-              documents={attachments}
-              cosignCandidates={
-                (candidateResponse?.data ?? []) as CosignCandidate[]
-              }
-              cosignHistory={(cosignResponse?.data ?? []) as CosignHistory[]}
-              assignment={
-                assignmentResponse?.data as AssignmentDetails | undefined
-              }
-            />
+            <>
+              <section className={panel} id="transcript-segments">
+                <h2 className="font-semibold">Manual transcript segments</h2>
+                <p className="text-sm text-muted-foreground">
+                  Original text is retained. Enter timestamps and speakers
+                  manually. Segments display in entry order.
+                </p>
+                <TranscriptSegmentSearch
+                  segments={transcriptSegments.map((segment) => {
+                    const text =
+                      segment.corrected_text ?? segment.original_text;
+                    return {
+                      position: segment.position,
+                      text: [
+                        segment.original_text,
+                        segment.corrected_text,
+                      ].join("\n"),
+                      content: (
+                        <details
+                          className="rounded border border-border p-3"
+                          key={segment.position}
+                        >
+                          <summary className="cursor-pointer font-medium capitalize">
+                            Segment {segment.position} · {segment.speaker} ·{" "}
+                            {segment.elapsed_seconds === null
+                              ? "Timestamp unavailable"
+                              : `${segment.elapsed_seconds}s`}
+                          </summary>
+                          <p className="mt-2 text-sm font-medium">
+                            Original segment
+                          </p>
+                          <p
+                            dir="auto"
+                            className="whitespace-pre-wrap break-words text-sm"
+                          >
+                            {segment.original_text}
+                          </p>
+                          {segment.corrected_text && (
+                            <>
+                              <p className="mt-2 text-sm font-medium">
+                                Corrected segment
+                              </p>
+                              <p
+                                dir="auto"
+                                className="whitespace-pre-wrap break-words text-sm"
+                              >
+                                {segment.corrected_text}
+                              </p>
+                            </>
+                          )}
+                          <p className="my-2 text-sm text-muted-foreground">
+                            {text.trim().split(/\s+/u).length} words ·{" "}
+                            {Array.from(text).length} characters
+                          </p>
+                          <Link
+                            className="text-sm underline"
+                            href={`/doctor?branch=${location.branch_id}&visit=${selected.id}&transcriptHistory=${segment.position}#transcript-version-history`}
+                          >
+                            View segment {segment.position} history
+                          </Link>
+                          {transcriptEditable && (
+                            <TranscriptSegmentForm
+                              key={segment.revision}
+                              location={location}
+                              visit={selected.id}
+                              position={segment.position}
+                              segment={segment}
+                            />
+                          )}
+                        </details>
+                      ),
+                    };
+                  })}
+                />
+                {transcriptVersions.length > 0 && (
+                  <section id="transcript-version-history">
+                    <h3 className="font-semibold">
+                      Segment {transcriptPosition} version history
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      Showing the latest 20 revisions.
+                    </p>
+                    <ol className="space-y-2">
+                      {transcriptVersions.map((revision) => (
+                        <li className="text-sm" key={revision.revision}>
+                          <p>
+                            Version {revision.revision} ·{" "}
+                            {date.format(new Date(revision.recorded_at))} ·{" "}
+                            {revision.speaker} ·{" "}
+                            {revision.elapsed_seconds === null
+                              ? "Timestamp unavailable"
+                              : `${revision.elapsed_seconds}s`}
+                          </p>
+                          <p
+                            dir="auto"
+                            className="whitespace-pre-wrap break-words"
+                          >
+                            {revision.corrected_text ?? revision.original_text}
+                          </p>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                )}
+                {transcriptEditable && nextTranscriptPosition <= 100 && (
+                  <TranscriptSegmentForm
+                    key={nextTranscriptPosition}
+                    location={location}
+                    visit={selected.id}
+                    position={nextTranscriptPosition}
+                  />
+                )}
+              </section>
+              <DoctorRecord
+                location={location}
+                visit={selected}
+                record={history[0]}
+                history={history}
+                intake={intake}
+                evidence={(evidenceResponse?.data ?? []) as EvidenceReview[]}
+                claims={(claimResponse?.data ?? []) as Claim[]}
+                documents={attachments}
+                cosignCandidates={
+                  (candidateResponse?.data ?? []) as CosignCandidate[]
+                }
+                cosignHistory={(cosignResponse?.data ?? []) as CosignHistory[]}
+                assignment={
+                  assignmentResponse?.data as AssignmentDetails | undefined
+                }
+              />
+            </>
           )}
         </div>
       )}

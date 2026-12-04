@@ -18,7 +18,7 @@ Priority 0 starts with manual evidence review, existing multilingual intake and 
 | Capability | Implemented scope | Open work |
 | --- | --- | --- |
 | Claim verification | Register exact SOAP excerpts and append case-specific decisions and corrections. The database blocks submission of a draft with unresolved or stale registered claims. Approval and release still require the assigned clinician. | Multiple references per individual decision, independent reviewer assignment, validated operating policy and any AI verification. |
-| Multilingual workflows | Localized interview in English, Hindi and Marathi, more patient labels, audited encounter language, and a versioned original-text transcript/entity validation contract. | Full localization, editable transcript segments, offline evaluation and verified language models. |
+| Multilingual workflows | Localized interview in English, Hindi and Marathi, more patient labels, audited encounter language, and a versioned original-text transcript/entity validation contract. | Full localization, segment-level evidence links, offline evaluation and verified language models. |
 | Adaptive interview | Deterministic branching and progress, version pinning, server validation, append-only answer history and assigned clinician overrides. The database bank is configured through migrations. | Clinic-managed bank editing and publishing, optional/free-text question types and clinically validated banks. |
 | Claim evidence | Exact intake-field snapshots, transcript spans, and same-visit private document references with optional clinician-entered PDF page number. Decisions retain the record revision; correction requires a saved replacement. | PDF page-count verification, range highlighting, multiple sources per decision, historical encounter and audio timestamp citations. |
 
@@ -41,3 +41,5 @@ The longitudinal foundation now includes a patient medication and allergy regist
 The longitudinal foundation now includes provenance-aware vitals and a limited view of prior measurements from assigned visits. BMI is arithmetic based on the recorded height and weight. The display generates no interpretation or diagnosis.
 
 Consent-based audio now supports pause, resume and private WebM import in preparation for a future validated transcript workflow. ASR and diarization remain disabled.
+
+The Doctor workspace supports manual transcript segments with speaker labels, elapsed timestamps, original text and append-only corrections. Automatic transcription and diarization remain disabled.

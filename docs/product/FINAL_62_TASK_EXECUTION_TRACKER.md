@@ -13,7 +13,7 @@ Baseline `3cecabfbe8ca07d103f26b7500a606ea0ac69b66`. Existing functionality is s
 | 07 | Advanced vitals and BMI | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 08 | Historical vitals comparison | PARTIALLY_IMPLEMENTED | Earlier assigned visit measurements are shown. Trend charts remain open. |
 | 09 | Advanced audio recording controls | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
-| 10 | Transcript timestamps and speaker labels | NOT_STARTED | Implement and verify the task before marking complete. |
+| 10 | Transcript timestamps and speaker labels | PARTIALLY_IMPLEMENTED | Assigned-clinician segment entry and version history. Direct evidence links and final responsive verification remain open. |
 | 11 | Complete Bento SOAP workstation | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 12 | Manual ICD-10 clinical coding | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 13 | Complete Clinical Safety Copilot | NOT_STARTED | Implement and verify the task before marking complete. |
@@ -37,7 +37,7 @@ Baseline `3cecabfbe8ca07d103f26b7500a606ea0ac69b66`. Existing functionality is s
 | 31 | Enterprise search, filtering and pagination | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 32 | Complete notification management | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 33 | User onboarding and integrated help | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
-| 34 | Complete account lifecycle and recovery | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
+| 34 | Complete account lifecycle and recovery | PARTIALLY_IMPLEMENTED | Adds verification resend and expired-link recovery entry point. Full account lifecycle and per-role acceptance remain open. |
 | 35 | Functional FHIR R4 export and validation | NOT_STARTED | Implement and verify the task before marking complete. |
 | 36 | Complete premium marketing website redesign | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 37 | Advanced animations and microinteractions | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
@@ -106,3 +106,9 @@ Vitals checkpoint commit: `18e6ffaac394feaae4022c2e8ef3af3b1c3a3abf`. Local lint
 Task 09 adds pauses, resume, elapsed recording time and selection of a WebM audio file. Consent, existing upload progress, playback and private deletion remain in use. The app and API share an 8 MiB local limit and a 4 MiB Vercel limit. The Vercel limit is configured for multipart headroom and awaits hosted verification. No transcription is performed.
 
 Local lint, types, production build, 8 unit tests and 9 Playwright tests passed. The browser exercised recording controls and private WebM upload and import with synthetic audio.
+
+## Manual transcript segments checkpoint
+
+Task 10 uses `src/app/care/workspace.tsx`, `src/app/care/transcript-segment-search.tsx`, `src/app/care/actions.ts`, and migration `20261204004300_manual_transcript_segments.sql`. The assigned clinician can save original mixed-language text, select a manual speaker label and elapsed time, edit corrections in append-only revisions, and search without adding clinical text to the URL. PostgreSQL tests cover original preservation, stale revisions and patient denial. The interface shows the latest 20 revisions per segment. Direct citations to segment revisions, clickable recording offsets and responsive screenshot evidence remain open. Continue with Task 02 reviewer access to cited sources, then Task 08 vitals trends and Task 04 prescription printing. Task 34 authentication remains a release gate.
+
+Checkpoint verification passed lint, strict TypeScript, production build, 8 unit tests, 205 pgTAP assertions and 10 Chromium tests. The browser verified transcript correction, mixed-language search, replacement verification email and the existing sign-in, reset, MFA, private Storage and release flows.

@@ -24,3 +24,5 @@ The clinician can record and reconcile medication and allergy information in the
 The visit-vitals panel now includes height, weight, BMI, sources and correction history.
 
 Consultation audio controls now include pause, resume, elapsed recording time, and private WebM file import.
+
+The Doctor workspace supports manual transcript segments with speaker labels, elapsed timestamps, original text and append-only corrections. Automatic transcription and diarization remain disabled.

@@ -57,6 +57,27 @@ export async function registerPatient(
   return { message: "Check your email for account verification instructions." };
 }
 
+export async function resendVerification(
+  _state: State,
+  form: FormData,
+): Promise<State> {
+  const email = credentialsSchema.shape.email.safeParse(form.get("email"));
+  if (!email.success) return { error: "Enter a valid email." };
+  const client = await createClient();
+  if (!client) return unavailable;
+  await client.auth.resend({
+    type: "signup",
+    email: email.data,
+    options: {
+      emailRedirectTo: new URL("/auth/callback/signup", siteUrl).href,
+    },
+  });
+  return {
+    message:
+      "If the account still needs verification, check your email for a new link. Use this browser to open it.",
+  };
+}
+
 export async function requestPasswordReset(
   _state: State,
   form: FormData,

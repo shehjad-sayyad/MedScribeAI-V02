@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(120);
+select plan(127);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
@@ -54,6 +54,11 @@ select lives_ok($$select care_change_visit(current_setting('care_test.visit')::u
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000002';
 select is((select complaint from care_intake),'Synthetic complaint','assigned doctor sees intake');
 select lives_ok($$select care_change_visit(current_setting('care_test.visit')::uuid,'in_consultation')$$,'assigned doctor starts encounter');
+select lives_ok($$select care_save_transcript_segment(current_setting('care_test.visit')::uuid,1,0,'patient',0,'Synthetic नमस्कार',null)$$,'assigned clinician adds mixed-language segment');
+select lives_ok($$select care_save_transcript_segment(current_setting('care_test.visit')::uuid,1,1,'patient',12,'ignored replacement','Synthetic सुधारणा')$$,'assigned clinician revises speaker timing and corrected text');
+select is((select original_text from care_current_transcript_segments(current_setting('care_test.visit')::uuid)), 'Synthetic नमस्कार','segment revision preserves original text');
+select throws_ok($$select care_save_transcript_segment(current_setting('care_test.visit')::uuid,1,1,'patient',12,'','stale correction')$$,'40001',null,'stale transcript edits cannot replace a newer revision');
+
 select lives_ok($$select care_save_interview(current_setting('care_test.visit')::uuid,1,current_setting('care_test.interview')::bigint,'{"has_notes":"no","needs_assistance":"yes"}','Synthetic correction')$$,'assigned clinician can override with reason');
 select throws_ok($$select care_record_vitals(current_setting('care_test.visit')::uuid,120,null,null,null,null,null)$$,'23514',null,'incomplete blood pressure is rejected');
 select lives_ok($$select care_save_visit_history(current_setting('care_test.visit')::uuid,'family_history','unknown','','patient_report',null)$$,'doctor can record explicit unknown without fabricated details');
@@ -111,12 +116,14 @@ update organizations set clinical_cosign_required=true where id='c2000000-0000-4
 set local role authenticated;
 select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'23514','Clinic requires an independent reviewer','required co-sign prevents self review');
 select lives_ok($$select care_submit_cosign(current_setting('care_test.record')::uuid,(select revision from care_records),'c1000000-0000-4000-8000-000000000006')$$,'author submits to independent reviewer');
+select throws_ok($$select care_save_transcript_segment(current_setting('care_test.visit')::uuid,1,2,'patient',12,'','late correction')$$,'23514',null,'pending review freezes transcript revisions');
 select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'approved')$$,'42501','Independent approval required','author cannot approve their assigned co-sign');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000001';
 select is((select count(*) from care_cosign_inbox()),0::bigint,'reception cannot see the review queue');
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000006';
 select is((select count(*) from care_cosign_inbox()),1::bigint,'assigned reviewer can see the saved review projection');
 select is((select count(*) from care_records),0::bigint,'reviewer cannot access the underlying care record directly');
+select is((select count(*) from care_transcript_segments),0::bigint,'review assignment does not grant unrestricted access to private transcript segments');
 select set_config('care_test.cosign_task',(select task_id::text from care_cosign_inbox()),true) as cosign_task \gset
 select set_config('care_test.cosign_revision',(select revision::text from care_cosign_inbox()),true) as cosign_revision \gset
 select ok(exists(select 1 from care_cosign_evidence(current_setting('care_test.cosign_task')::uuid) where source_excerpt='Synthetic complaint'),'assigned reviewer can read the exact intake citation');
@@ -145,6 +152,7 @@ select ok(care_printable_release(current_setting('care_test.record')::uuid) is n
 select is((select count(*) from care_interview_history(current_setting('care_test.visit')::uuid) where override_reason is not null),0::bigint,'patient history omits internal override reasons');
 select is((select count(*) from care_patient_registry_for_visit(current_setting('care_test.visit')::uuid)),0::bigint,'patient cannot read internal medication and allergy registry');
 select is((select count(*) from care_visit_history_entries),0::bigint,'patient cannot read internal structured medical history');
+select is((select count(*) from care_transcript_segments),0::bigint,'patient cannot read private transcript segments or revisions');
 select is((select count(*) from care_visit_vitals),0::bigint,'patient cannot read internal visit vitals');
 select is((select count(*) from care_consultation_language),0::bigint,'patient cannot read internal language metadata');
 select is((select count(*) from care_claim_reviews),0::bigint,'patient cannot read claim review history');

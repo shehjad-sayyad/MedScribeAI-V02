@@ -131,3 +131,5 @@ The reviewer receives a limited projection of the assigned draft and does not re
 In the Doctor editor, medication entries can include a generic name, separate units, and a dispensing quantity. Enter the quantity and its unit together. The authorized reviewer and released-record views show the saved fields.
 
 Doctors can add structured history under the visit's patient context. Unknown, uncertain and not-documented values are explicit. The stored source and timestamp remain visible when an entry is corrected. History entries in this panel are scoped to the assigned visit and remain internal.
+
+For an unverified local account, open `/login`, expand **Resend verification email**, and enter the account email. Open the newest message in Mailpit using the same browser that requested it. For an invalid or expired password reset link, request a new one from `/forgot-password`.

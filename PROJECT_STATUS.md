@@ -146,3 +146,13 @@ Added source, height, weight, calculated BMI and append-only correction history.
 Added pauses, resume, elapsed time and selection of an existing WebM audio file. Recording and file upload share the existing consent and private authorization path. The interface and API use the same configured size limit, 8 MiB locally and 4 MiB on Vercel. Hosted verification and automated transcription remain deferred.
 
 - Lint, TypeScript, production build, 8 unit tests and 9 Playwright tests passed. The cross-role browser test exercised pause and resume, private upload, denied patient access, import and deletion with synthetic WebM audio.
+
+## Versioned manual transcript segments
+
+Task 10 adds manual speaker labels and timestamps, original and corrected mixed-language text, segment search and counters, and the latest 20 revisions per segment. The assigned doctor can save or revise segments while clinical review is unlocked. A stale edit cannot overwrite an existing revision, and patient reads cannot access these segments. The previous full-text editor and record-level citations remain available. Linking specific segment revisions to clinical claims and cited recording playback remains open.
+
+## Authentication verification
+
+Task 34 adds verification email resend to Sign In, including the invalid or expired link screen. The response uses the same wording for all email addresses. The refreshed confirmation link uses the existing Supabase callback and requires the same browser.
+
+Lint, strict TypeScript, production build, 8 unit tests, 205 pgTAP assertions and 10 Chromium tests passed. The synthetic browser workflows covered transcript entry and correction, history and search, plus registration, verification resend, sign-in, recovery, MFA and the existing independent review and release workflow. Hosted authentication remains untested.

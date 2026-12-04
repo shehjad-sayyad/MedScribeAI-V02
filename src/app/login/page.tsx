@@ -41,6 +41,17 @@ export default async function Page({
           Create a patient account
         </Link>
       </div>
+      {getSupabaseConfig() && (
+        <details
+          className="mt-5 rounded-lg border border-border p-3"
+          open={query.confirmation === "failed" || undefined}
+        >
+          <summary className="cursor-pointer text-sm font-semibold text-primary">
+            Resend verification email
+          </summary>
+          <AuthForm mode="resend" />
+        </details>
+      )}
     </AccountPanel>
   );
 }

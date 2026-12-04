@@ -94,6 +94,7 @@ export async function saveCare(form: FormData) {
       "consultation-language",
       "vitals",
       "visit-history",
+      "transcript-segment",
       "patient-registry",
     ])
     .parse(form.get("action"));
@@ -119,6 +120,38 @@ export async function saveCare(form: FormData) {
   try {
     const rpc = await (async () => {
       switch (action) {
+        case "transcript-segment": {
+          const elapsed = form.get("elapsed");
+          return client.rpc("care_save_transcript_segment", {
+            visit: id("visit"),
+            segment_position: z.coerce
+              .number()
+              .int()
+              .min(1)
+              .max(100)
+              .parse(form.get("position")),
+            expected_revision: z.coerce
+              .number()
+              .int()
+              .nonnegative()
+              .parse(form.get("segment-revision")),
+            speaker_label: z
+              .enum(["clinician", "patient", "interpreter", "other", "unknown"])
+              .parse(form.get("speaker")),
+            elapsed:
+              elapsed === ""
+                ? null
+                : z.coerce.number().int().min(0).max(86400).parse(elapsed),
+            original: z
+              .string()
+              .max(2000)
+              .parse(form.get("original") ?? ""),
+            correction: z
+              .string()
+              .max(2000)
+              .parse(form.get("correction") ?? ""),
+          });
+        }
         case "patient":
           return client.rpc("care_register_patient", {
             target: id("organization"),
