@@ -1,5 +1,6 @@
 "use server";
 
+import { draftTextFields } from "./draft-comparison";
 import { prescriptionFields } from "@/lib/prescription-fields";
 
 import { revalidatePath } from "next/cache";
@@ -72,6 +73,47 @@ export async function saveDraftAutomatically(form: FormData) {
     if (error instanceof z.ZodError) return { status: "failed" as const };
     throw error;
   }
+}
+
+export async function loadDraftForComparison(
+  visitId: unknown,
+  version: unknown,
+) {
+  const input = z
+    .object({ visitId: uuid, version: z.coerce.number().int().positive() })
+    .safeParse({ visitId, version });
+  if (!input.success) return null;
+  const client = await createClient();
+  if (!client || !(await client.auth.getUser()).data.user) return null;
+  const { data, error } = await client
+    .from("care_records")
+    .select(
+      "version,revision,status,subjective,objective,assessment,plan,transcript,medications,medication,dosage,frequency,duration,instructions",
+    )
+    .eq("visit_id", input.data.visitId)
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (
+    error ||
+    !data ||
+    data.status !== "draft" ||
+    data.version !== input.data.version
+  )
+    return null;
+  const medicines = Array.isArray(data.medications)
+    ? data.medications
+    : data.medication
+      ? [data]
+      : [];
+  const fields: Record<string, string> = Object.fromEntries(
+    draftTextFields.map(([name]) => [name, String(data[name] ?? "")]),
+  );
+  medicines.slice(0, 5).forEach((medicine, index) => {
+    for (const [name] of prescriptionFields)
+      fields[`${name}-${index}`] = String(medicine[name] ?? "");
+  });
+  return { revision: Number(data.revision), fields };
 }
 
 export async function saveCare(form: FormData) {

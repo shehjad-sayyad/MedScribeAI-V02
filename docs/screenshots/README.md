@@ -25,3 +25,4 @@ Captured from the synthetic local demo. Desktop is 1440 × 960, tablet is 768 ×
 | Adaptive interview     | [Desktop](adaptive-interview-desktop.png)    | [Tablet](adaptive-interview-tablet.png)    | [Mobile](adaptive-interview-mobile.png)    |
 | Clinical claims        | [Desktop](clinical-claims-desktop.png)       | [Tablet](clinical-claims-tablet.png)       | [Mobile](clinical-claims-mobile.png)       |
 | Visit vitals           | [Desktop](visit-vitals-desktop.png)          | [Tablet](visit-vitals-tablet.png)          | [Mobile](visit-vitals-mobile.png)          |
+| Clinical workstation | [Desktop](clinical-workstation-desktop.png) | [Tablet](clinical-workstation-tablet.png) | [Mobile](clinical-workstation-mobile.png) |

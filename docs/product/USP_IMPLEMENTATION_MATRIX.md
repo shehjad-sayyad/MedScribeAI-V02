@@ -45,3 +45,5 @@ Consent-based audio now supports pause, resume and private WebM import in prepar
 The Doctor workspace supports manual transcript segments with speaker labels, elapsed timestamps, original text and append-only corrections. Automatic transcription and diarization remain disabled.
 
 Independent reviewers can download private documents cited in the submitted revision while their assignment is active. Recorded PDF page numbers are shown beside the download. Audio timestamp citations and inline page navigation remain open.
+
+A clinical claim can now cite an exact transcript segment revision or a private WebM recording at a clinician-entered offset. The reviewer can inspect the stored segment excerpt and play the cited recording during an active assignment. Manual safety reviews capture a source, claim link, clinician acknowledgement and resolution. Deterministic claim flags indicate missing sources and recorded contradictions. Consent and prescription checklist acceptance and broader USP workflows remain open.

@@ -5,18 +5,18 @@ Baseline `3cecabfbe8ca07d103f26b7500a606ea0ac69b66`. Existing functionality is s
 | Task | Requirement | Status | Evidence or next step |
 | --- | --- | --- | --- |
 | 01 | Independent reviewer reassignment | IMPLEMENTED_NOT_FULLY_TESTED | Local migration, Doctor form and authorization tests. Browser reassignment remains open. |
-| 02 | Reviewer-side evidence browsing | PARTIALLY_IMPLEMENTED | Scoped citations and correction history. Document bytes and audio timestamps remain open. |
-| 03 | Autosave conflict recovery and synchronization | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
-| 04 | Complete structured prescriptions | PARTIALLY_IMPLEMENTED | Approved and released prescriptions support a dedicated print view. Configurable limits remain open. |
+| 02 | Reviewer-side evidence browsing | PARTIALLY_IMPLEMENTED | Scoped transcript, document and recording citations. Inline PDF navigation and cross-browser playback verification remain open. |
+| 03 | Autosave conflict recovery and synchronization | PARTIALLY_IMPLEMENTED | Explicit server comparison and resolution. Complete acceptance scenarios remain open. |
+| 04 | Complete structured prescriptions | PARTIALLY_IMPLEMENTED | Approved and released prescriptions support a dedicated print view. Clinic-configured limits are enforced. Dated prescription history remains open. |
 | 05 | Structured patient medical history | PARTIALLY_IMPLEMENTED | Local per-visit history and append-only corrections. See the structured history checkpoint. |
 | 06 | Medication and allergy management | PARTIALLY_IMPLEMENTED | Scoped patient registry and reconciliation. Timeline integration remains open. |
 | 07 | Advanced vitals and BMI | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
-| 08 | Historical vitals comparison | PARTIALLY_IMPLEMENTED | Added scoped trend charts and measurement tables. Date filters, broader history and release policy remain open. |
+| 08 | Historical vitals comparison | PARTIALLY_IMPLEMENTED | Added scoped trend charts and measurement tables. UTC date filters apply to loaded history. Broader history and release policy remain open. |
 | 09 | Advanced audio recording controls | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
-| 10 | Transcript timestamps and speaker labels | PARTIALLY_IMPLEMENTED | Assigned-clinician segment entry and version history. Direct evidence links and final responsive verification remain open. |
-| 11 | Complete Bento SOAP workstation | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
-| 12 | Manual ICD-10 clinical coding | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
-| 13 | Complete Clinical Safety Copilot | NOT_STARTED | Implement and verify the task before marking complete. |
+| 10 | Transcript timestamps and speaker labels | PARTIALLY_IMPLEMENTED | Assigned-clinician segment entry and version history. Segment revision citations are implemented. Responsive verification remains open. |
+| 11 | Complete Bento SOAP workstation | PARTIALLY_IMPLEMENTED | Three encounter regions and SOAP copy controls. Expanded editing and responsive acceptance remain open. |
+| 12 | Manual ICD-10 clinical coding | PARTIALLY_IMPLEMENTED | Manual entry, confirmation and correction history. Terminology lookup and FHIR mapping remain open. |
+| 13 | Complete Clinical Safety Copilot | PARTIALLY_IMPLEMENTED | Manual reviews and deterministic claim flags. Consent and medication checklist and reviewer projection remain open. |
 | 14 | Expanded synthetic clinical scenarios | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 15 | Advanced encounter history | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
 | 16 | Clinical document version comparison | PARTIALLY_IMPLEMENTED | Existing baseline capability. Reconcile full scope and verify acceptance. |
@@ -134,3 +134,15 @@ Local lint, strict TypeScript, production build, 10 unit tests, 210 pgTAP assert
 Tasks 02, 10 and 20 now include claim citations to an exact transcript segment revision and same-visit WebM recording offset. Migration `20261204004500_segment_audio_citations.sql` validates scope, snapshots cited text and reuses pending-review Storage authorization. PostgreSQL tests verify historical segment snapshots, zero-second offsets, cited-object scoping and reassignment revocation. Playback timing across browsers and responsive screenshots remain open. Continue with Task 03 conflict comparison and resolution, Task 08 date filters and Task 04 configurable prescription limits.
 
 Local lint, TypeScript, build, 10 unit tests, 217 pgTAP assertions and 10 Playwright tests passed.
+
+## Conflict comparison, date filters, prescription policy and workstation layout
+
+Task 03 adds an assigned-clinician server snapshot and an explicit compare, keep current form, or discard flow in `src/app/care/draft-guard.tsx`. Further concurrent writes still fail the expected-revision check. Task 08 adds inclusive UTC date filters within the existing bounded history. Task 04 adds clinic-configurable limits enforced by migration `20261204004600_clinic_prescription_limit.sql`. Existing drafts can keep their existing count after a policy decrease. Task 11 groups patient context, documentation and review, and adds per-section and SOAP clipboard controls.
+
+Remaining acceptance includes dated and ordered prescription history, release policy and broader vitals history, richer expanded editing and templates, and responsive verification of the complete workstation. Continue with Task 12 manual ICD-10 coding and Task 13 deterministic clinical safety checks. Audio offset playback across browsers and full visual verification also remain open.
+
+Task 12 now has an assigned-clinician ICD-10 and ICD-10-CM entry and correction workflow in migration `20261204004700_manual_icd10_coding.sql`. It retains terminology edition, linked encounter claim, clinician confirmation and superseded history. Terminology lookup and FHIR coding export remain open. Continue with Task 13 manual safety review and deterministic documentation checks.
+
+Task 13 now has deterministic claim evidence flags and revision-bound manual clinical safety reviews in migration `20261204004800_clinical_safety_reviews.sql`. The clinician records source, category, decision, linked claim and acknowledgement. Resolved items require a resolution note. Reviewer-side safety projections and a complete deterministic consent and prescription checklist remain open. Automated medical-knowledge checks require validated reference data and stay disabled. Next continue Task 13's deterministic consent and prescription checklist, then Task 17 claim revision workflows and the other USP foundations.
+
+Checkpoint verification passed lint, strict TypeScript, a production build, 10 unit tests, 233 pgTAP assertions and 10 Playwright tests. Responsive captures are in the [screenshot gallery](../screenshots/README.md).

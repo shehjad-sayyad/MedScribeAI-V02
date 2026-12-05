@@ -1,4 +1,4 @@
-import { saveCosignPolicy } from "../actions";
+import { saveCosignPolicy, savePrescriptionLimit } from "../actions";
 import { Closures } from "../closures";
 import { ManagedRecords } from "../managed-records";
 import { Brand } from "@/components/brand";
@@ -134,7 +134,7 @@ export default async function Page({
     client
       .from("organizations")
       .select(
-        "name,status,clinic_email,clinic_phone,clinic_brand,clinic_timezone,clinical_cosign_required",
+        "name,status,clinic_email,clinic_phone,clinic_brand,clinic_timezone,clinical_cosign_required,prescription_item_limit",
       )
       .eq("id", organization)
       .single(),
@@ -306,6 +306,30 @@ export default async function Page({
                 Require an independent co-sign on new submissions
               </label>
               <button className="button">Save review policy</button>
+            </form>
+          </section>
+        )}
+        {section === "settings" && (
+          <section className="brand-panel p-4">
+            <h2 className="font-semibold">Prescription limits</h2>
+            <form action={savePrescriptionLimit} className="mt-3 space-y-3">
+              <input type="hidden" name="organization" value={organization} />
+              <label className="block text-sm">
+                Maximum medication entries per prescription
+                <input
+                  type="number"
+                  name="limit"
+                  min={1}
+                  max={5}
+                  required
+                  defaultValue={profile.data.prescription_item_limit}
+                  className="field"
+                />
+              </label>
+              <p className="text-sm text-muted-foreground">
+                Existing drafts can retain their current number of entries.
+              </p>
+              <button className="button">Save prescription limit</button>
             </form>
           </section>
         )}

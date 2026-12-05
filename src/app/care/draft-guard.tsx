@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { saveDraftAutomatically } from "./actions";
+import { compareDraft } from "./draft-comparison";
+import { loadDraftForComparison, saveDraftAutomatically } from "./actions";
 
 const messages = {
   idle: "",
@@ -12,12 +13,20 @@ const messages = {
   failed:
     "Autosave failed. Check the inputs and connection, then retry or save manually.",
   conflict:
-    "This draft changed elsewhere. Your edits are still here. Keep a secure copy before reloading the latest draft.",
+    "This draft changed elsewhere. Your edits are still here. Compare the saved revision before deciding which edits to keep.",
 };
 
 export function DraftGuard({ autosave }: { autosave: boolean }) {
   const marker = useRef<HTMLParagraphElement>(null);
   const retry = useRef<() => void>(() => {});
+  const compare = useRef<() => void>(() => {});
+  const resolve = useRef<() => void>(() => {});
+  const discard = useRef<() => void>(() => {});
+  const [comparison, setComparison] = useState<{
+    revision: number;
+    fields: ReturnType<typeof compareDraft>;
+  }>();
+  const [compareMessage, setCompareMessage] = useState("");
   const [status, setStatus] = useState<keyof typeof messages>("idle");
   const [savedAt, setSavedAt] = useState<string>();
 
@@ -32,6 +41,8 @@ export function DraftGuard({ autosave }: { autosave: boolean }) {
     let inFlight = false;
     let conflict = false;
     let disposed = false;
+    let inspected: Awaited<ReturnType<typeof loadDraftForComparison>> = null;
+    let comparing = false;
     let retried = false;
     let timer: ReturnType<typeof setTimeout>;
 
@@ -58,6 +69,11 @@ export function DraftGuard({ autosave }: { autosave: boolean }) {
           if (sent !== generation) schedule();
         } else {
           conflict = result.status === "conflict";
+          if (conflict) {
+            inspected = null;
+            setComparison(undefined);
+            setCompareMessage("");
+          }
           setStatus(result.status);
         }
       } catch {
@@ -81,6 +97,63 @@ export function DraftGuard({ autosave }: { autosave: boolean }) {
       retried = false;
       schedule(0);
     };
+    compare.current = async () => {
+      if (!conflict || comparing) return;
+      comparing = true;
+      inspected = null;
+      setComparison(undefined);
+      setCompareMessage("Loading saved revision…");
+      try {
+        const local = new FormData(form);
+        inspected = await loadDraftForComparison(
+          local.get("visit"),
+          local.get("version"),
+        );
+        if (disposed) return;
+        setComparison(
+          inspected
+            ? {
+                revision: inspected.revision,
+                fields: compareDraft(new FormData(form), inspected.fields),
+              }
+            : undefined,
+        );
+        setCompareMessage(
+          inspected
+            ? ""
+            : "The saved draft is unavailable or has moved to another version. Your edits remain in the form.",
+        );
+      } catch {
+        if (!disposed)
+          setCompareMessage("Could not load the saved draft. Try again.");
+      } finally {
+        comparing = false;
+      }
+    };
+    resolve.current = () => {
+      if (!conflict || !inspected || !revision || comparing) return;
+      if (
+        !window.confirm(
+          `Save the current form over saved revision ${inspected.revision}?`,
+        )
+      )
+        return;
+      revision.value = String(inspected.revision);
+      inspected = null;
+      conflict = false;
+      setComparison(undefined);
+      schedule(0);
+    };
+    discard.current = () => {
+      if (
+        !window.confirm(
+          "Discard these unsaved edits and reload the saved draft?",
+        )
+      )
+        return;
+      savedGeneration = generation;
+      window.location.reload();
+    };
     const mark = (event: Event) => {
       const target = event.target;
       if (
@@ -93,6 +166,11 @@ export function DraftGuard({ autosave }: { autosave: boolean }) {
       )
         return;
       generation++;
+      if (conflict && inspected)
+        setComparison({
+          revision: inspected.revision,
+          fields: compareDraft(new FormData(form), inspected.fields),
+        });
       retried = false;
       if (autosave && !conflict) {
         setStatus("pending");
@@ -171,6 +249,63 @@ export function DraftGuard({ autosave }: { autosave: boolean }) {
           </>
         )}
       </p>
+      {status === "conflict" && (
+        <section
+          aria-label="Draft conflict"
+          className="my-3 space-y-3 rounded-lg border border-border p-3"
+        >
+          <button
+            type="button"
+            className="button button-outline"
+            onClick={() => compare.current()}
+          >
+            Compare saved draft
+          </button>
+          {compareMessage && <p role="status">{compareMessage}</p>}
+          {comparison && (
+            <>
+              <p className="font-semibold">
+                Saved revision {comparison.revision}
+              </p>
+              {!comparison.fields.length && (
+                <p>The current form matches the saved values.</p>
+              )}
+              {comparison.fields.map(({ name, label, local, remote }) => (
+                <div
+                  key={name}
+                  className="space-y-1 border-t border-border pt-2"
+                >
+                  <p className="font-semibold">{label}</p>
+                  <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                    <p className="min-w-0 whitespace-pre-wrap break-words">
+                      <strong>Current form</strong>
+                      {`\n${local || "Empty"}`}
+                    </p>
+                    <p className="min-w-0 whitespace-pre-wrap break-words">
+                      <strong>Saved draft</strong>
+                      {`\n${remote || "Empty"}`}
+                    </p>
+                  </div>
+                </div>
+              ))}
+              <button
+                type="button"
+                className="button"
+                onClick={() => resolve.current()}
+              >
+                Save current form
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="button button-outline"
+            onClick={() => discard.current()}
+          >
+            Discard edits and reload
+          </button>
+        </section>
+      )}
       {status === "failed" && (
         <button
           type="button"

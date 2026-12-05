@@ -176,3 +176,23 @@ Lint, strict TypeScript, production build, 10 unit tests, 210 pgTAP assertions a
 Clinical claim decisions can cite a saved transcript segment revision or a same-visit WebM recording with a manually entered offset. The decision stores the segment text as it existed in the cited revision. The reviewer sees the cited evidence and can play an authorized recording from its offset while the assignment is active. Closing or reassigning the review removes reviewer-specific Storage access. The recording offset is clinician-entered and limited to 24 hours. The application does not measure the referenced file's duration or generate transcripts.
 
 Local lint, TypeScript, production build, 10 unit tests, 217 pgTAP assertions and 10 Playwright tests passed. The new citation authorization is covered at the database boundary. Browser verification of the new offset control remains open.
+
+## Draft conflicts, date filters and clinic prescription policy
+
+The Doctor workstation compares the local form with the latest server revision after an autosave conflict. It keeps the form editable during comparison and requires explicit confirmation before saving against the inspected revision. The existing atomic revision check rejects a further concurrent update. The alternative discards local changes and reloads.
+
+Vitals trends and earlier measurement cards accept inclusive UTC dates over the currently loaded clinician-scoped history. The selected visit's clinical notes and saved measurements remain visible during filtering.
+
+Clinic administrators can set a limit of one to five medication entries. Doctors see that limit in the editor. PostgreSQL applies it to both manual save and autosave. Lowering the limit does not discard entries from existing drafts or allow expanding those drafts.
+
+The Doctor encounter now groups patient context, documentation, and review in separate responsive regions. The SOAP editor groups four labeled cards and provides per-section and full SOAP copy controls. The full SOAP copy excludes the private transcript and audio.
+
+## Manual diagnosis coding
+
+Assigned clinicians can confirm an ICD-10 or ICD-10-CM code with a description, terminology edition and an encounter claim. Corrections retain the previous entry with its author, date and draft revision. No terminology catalog is bundled, so format validation does not establish that a code is present in the clinician's selected edition. Terminology lookup and FHIR mapping remain open.
+
+## Manual clinical safety reviews
+
+The assigned clinician can record a categorized review with a source, optional linked claim, acknowledgement, and a resolution note. The workstation also flags registered claims with missing citations or clinician-marked unsupported and contradictory decisions for the current draft. Findings and clinician decisions are revision-bound and audited. Automated medical-reference allergy, interaction and contraindication checks remain disabled.
+
+Verified locally with lint, strict TypeScript, a production build, 10 unit tests, 233 pgTAP assertions and 10 Playwright tests. Browser coverage includes two-tab conflict resolution, vitals date filtering, clinic prescription limits, diagnosis confirmation, safety reviews and authentication regression. The encounter was captured at desktop, tablet and mobile widths with no horizontal overflow.

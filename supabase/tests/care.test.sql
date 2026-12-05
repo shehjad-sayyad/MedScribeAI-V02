@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(139);
+select plan(155);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('c1000000-0000-4000-8000-000000000001','care-reception@example.test',now()),
@@ -89,6 +89,12 @@ select is((select jsonb_array_length(medications) from care_records),2,'both med
 select is((select medications->0->>'strength' from care_records),'Synthetic strength','medication strength persists');
 select is((select medications->0->>'route' from care_records),'Synthetic route','medication route persists');
 select is((select medications->0->>'quantity' from care_records),'12.5','structured quantity persists with legacy fields');
+reset role;
+update organizations set prescription_item_limit=1 where id='c2000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select is(care_prescription_limit(current_setting('care_test.visit')::uuid),1,'assigned clinician can read configured prescription limit');
+select lives_ok($$select care_autosave_draft(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript',(select medications from care_records))$$,'previous draft retains existing medication count after a limit reduction');
+select throws_ok($$select care_autosave_draft(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'Synthetic subjective','Synthetic objective','Synthetic assessment','Synthetic plan','Internal synthetic transcript',(select medications from care_records)||'[{"medication":"Synthetic C","dosage":"fixture","frequency":"fixture","duration":"fixture"}]'::jsonb)$$,'23514','Prescription exceeds the clinic medication limit','autosave cannot expand an over-limit draft');
 select throws_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'','','','','','[{"medication":"Fixture","dosage":"1","frequency":"fixture","duration":"fixture","quantity":"1"}]')$$,'23514','Complete every medication entry','quantity without its unit is rejected');
 select throws_ok($$select care_save_record_revision(current_setting('care_test.visit')::uuid,1,(select revision from care_records),'','','','','','[{"medication":"Fixture","dosage":"1","frequency":"fixture","duration":"fixture","quantity":"0.0","quantity_unit":"fixture"}]')$$,'23514','Complete every medication entry','zero quantity is rejected');
 
@@ -129,6 +135,15 @@ select set_config('care_test.audio_claim',(select id::text from care_claims wher
 select throws_ok($$select care_decide_claim(current_setting('care_test.audio_claim')::uuid,(select revision from care_records),'supported','segment','1:999',null,null,null,null,'')$$,'23514',null,'unknown segment version is rejected');
 select lives_ok($$select care_decide_claim(current_setting('care_test.audio_claim')::uuid,(select revision from care_records),'supported','segment','1:1',null,null,null,null,'')$$,'author cites an exact historical segment version');
 select lives_ok($$select care_decide_claim(current_setting('care_test.audio_claim')::uuid,(select revision from care_records),'supported','audio',current_setting('care_test.visit')||'/audio/recording/c5000000-0000-4000-8000-000000000003.webm',0,null,null,null,'')$$,'author cites a recording offset of zero');
+select throws_ok($$select care_confirm_diagnosis(current_setting('care_test.record')::uuid,(select revision from care_records),'Z00.0','Synthetic examination','ICD-10','2025',current_setting('care_test.claim')::uuid,null,false)$$,'23514',null,'diagnosis coding requires clinician confirmation');
+select lives_ok($$select care_confirm_diagnosis(current_setting('care_test.record')::uuid,(select revision from care_records),'Z00.0','Synthetic examination','ICD-10','2025',current_setting('care_test.claim')::uuid,null,true)$$,'doctor confirms a code linked to a claim');
+select set_config('care_test.diagnosis',(select id::text from care_diagnosis_codes),true) as diagnosis \gset
+select throws_ok($$select care_confirm_diagnosis(current_setting('care_test.record')::uuid,(select revision from care_records),'Z00.0','Synthetic duplicate','ICD-10','2025',current_setting('care_test.claim')::uuid,null,true)$$,'23514',null,'duplicate active diagnosis codes are rejected');
+select lives_ok($$select care_confirm_diagnosis(current_setting('care_test.record')::uuid,(select revision from care_records),'Z00.1','Synthetic revised examination','ICD-10','2025',current_setting('care_test.claim')::uuid,current_setting('care_test.diagnosis')::uuid,true)$$,'doctor corrects a code without overwriting the original');
+select is((select count(*) from care_diagnosis_codes),2::bigint,'coding correction preserves both audit entries');
+select throws_ok($$select care_save_safety_review(current_setting('care_test.record')::uuid,(select revision from care_records),'allergy','needs_followup','Patient history','Synthetic manual check',null,null,false)$$,'23514',null,'manual safety review requires acknowledgement');
+select throws_ok($$select care_save_safety_review(current_setting('care_test.record')::uuid,(select revision from care_records),'allergy','resolved','Patient history','Synthetic manual check',null,null,true)$$,'23514',null,'resolved review requires an explanation of the resolution');
+select lives_ok($$select care_save_safety_review(current_setting('care_test.record')::uuid,(select revision from care_records),'allergy','resolved','Patient history','Synthetic manual check',current_setting('care_test.claim')::uuid,'Clinician verified synthetic history',true)$$,'assigned clinician records acknowledged safety review and linked claim');
 select throws_ok($$select care_advance_record_revision(current_setting('care_test.record')::uuid,(select revision from care_records),'in_review')$$,'23514','Clinic requires an independent reviewer','required co-sign prevents self review');
 select lives_ok($$select care_submit_cosign(current_setting('care_test.record')::uuid,(select revision from care_records),'c1000000-0000-4000-8000-000000000006')$$,'author submits to independent reviewer');
 select throws_ok($$select care_save_transcript_segment(current_setting('care_test.visit')::uuid,1,2,'patient',12,'','late correction')$$,'23514',null,'pending review freezes transcript revisions');
@@ -138,6 +153,8 @@ select is((select count(*) from care_cosign_inbox()),0::bigint,'reception cannot
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000006';
 select is((select count(*) from care_cosign_inbox()),1::bigint,'assigned reviewer can see the saved review projection');
 select is((select count(*) from care_records),0::bigint,'reviewer cannot access the underlying care record directly');
+select is((select count(*) from care_safety_reviews),0::bigint,'reviewer cannot read the internal safety review table');
+select is((select count(*) from care_diagnosis_codes),0::bigint,'reviewer cannot read internal coding history through the raw table');
 select is((select count(*) from care_transcript_segments),0::bigint,'review assignment does not grant unrestricted access to private transcript segments');
 select set_config('care_test.cosign_task',(select task_id::text from care_cosign_inbox()),true) as cosign_task \gset
 select set_config('care_test.cosign_revision',(select revision::text from care_cosign_inbox()),true) as cosign_revision \gset
@@ -216,6 +233,9 @@ values('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000
 set local role authenticated;
 set local request.jwt.claim.sub='c1000000-0000-4000-8000-000000000005';
 select lives_ok($$select care_set_cosign_policy('c2000000-0000-4000-8000-000000000001',false)$$,'clinic admin can update and audit co-sign policy');
+select lives_ok($$select care_set_prescription_limit('c2000000-0000-4000-8000-000000000001',3)$$,'clinic admin sets prescription limit');
+select throws_ok($$select care_set_prescription_limit('c2000000-0000-4000-8000-000000000001',6)$$,'23514',null,'out-of-range prescription policy is rejected');
+select throws_ok($$select care_set_prescription_limit('c2000000-0000-4000-8000-000000000002',2)$$,'42501','Clinic administration access required','clinic admin cannot change another tenant prescription limit');
 select lives_ok($$select save_clinical_template('c2000000-0000-4000-8000-000000000001',null,'Synthetic follow-up','Record synthetic history.',true)$$,'clinic admin creates template');
 select lives_ok($$select save_clinic_billing('c2000000-0000-4000-8000-000000000001',null,'Synthetic ledger reference',1200,'INR','open')$$,'clinic admin creates manual ledger entry');
 select lives_ok($$select save_clinic_billing('c2000000-0000-4000-8000-000000000001',(select id from clinic_billing_records where reference='Synthetic ledger reference'),'Synthetic ledger reference',1200,'INR','settled')$$,'clinic admin settles the entry');
