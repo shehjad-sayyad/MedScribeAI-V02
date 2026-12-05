@@ -4,22 +4,31 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
-const maxBytes = 8 * 1024 * 1024;
-
 export function DocumentControls({
   visit,
   recording = false,
+  maxBytes,
 }: {
   visit: string;
   recording?: boolean;
+  maxBytes: number;
 }) {
   const router = useRouter();
   const recorder = useRef<MediaRecorder | null>(null);
   const mounted = useRef(false);
   const [active, setActive] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const accumulated = useRef(0);
+  const startedAt = useRef<number | null>(null);
+  const limit = maxBytes / (1024 * 1024);
   const [starting, setStarting] = useState(false);
   const [consent, setConsent] = useState(false);
-  const [clip, setClip] = useState<{ data: Blob; url: string } | null>(null);
+  const [clip, setClip] = useState<{
+    data: Blob;
+    url: string;
+    name: string;
+  } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [status, setStatus] = useState("");
 
@@ -31,6 +40,8 @@ export function DocumentControls({
       if (!current) return;
       current.ondataavailable = null;
       current.onstop = null;
+      current.onpause = null;
+      current.onresume = null;
       if (current.state !== "inactive") current.stop();
       current.stream.getTracks().forEach((track) => track.stop());
     };
@@ -42,6 +53,41 @@ export function DocumentControls({
     },
     [clip],
   );
+
+  useEffect(() => {
+    if (!active || paused) return;
+    const timer = window.setInterval(() => {
+      setElapsed(
+        accumulated.current +
+          (startedAt.current === null
+            ? 0
+            : performance.now() - startedAt.current),
+      );
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [active, paused]);
+
+  function freezeElapsed() {
+    if (startedAt.current !== null) {
+      accumulated.current += performance.now() - startedAt.current;
+      startedAt.current = null;
+    }
+    setElapsed(accumulated.current);
+  }
+
+  function selectAudio(file: File | undefined) {
+    if (!file) return;
+    if (
+      file.type.split(";")[0] !== "audio/webm" ||
+      file.size === 0 ||
+      file.size > maxBytes
+    ) {
+      setStatus(`Choose a WebM audio file up to ${limit} MiB.`);
+      return;
+    }
+    setStatus("");
+    setClip({ data: file, url: URL.createObjectURL(file), name: file.name });
+  }
 
   function clearClip() {
     setClip(null);
@@ -72,10 +118,20 @@ export function DocumentControls({
           if (size <= maxBytes) chunks.push(event.data);
           else {
             overflow = true;
-            if (current.state === "recording") current.stop();
+            if (current.state !== "inactive") current.stop();
           }
         };
+        current.onpause = () => {
+          freezeElapsed();
+          setPaused(true);
+        };
+        current.onresume = () => {
+          startedAt.current = performance.now();
+          setPaused(false);
+        };
         current.onstop = () => {
+          freezeElapsed();
+          setPaused(false);
           stream.getTracks().forEach((track) => track.stop());
           setActive(false);
           recorder.current = null;
@@ -84,10 +140,17 @@ export function DocumentControls({
             return;
           }
           const data = new Blob(chunks, { type: "audio/webm" });
-          setClip({ data, url: URL.createObjectURL(data) });
+          setClip({
+            data,
+            url: URL.createObjectURL(data),
+            name: "Microphone recording",
+          });
         };
         clearClip();
         recorder.current = current;
+        accumulated.current = 0;
+        startedAt.current = performance.now();
+        setElapsed(0);
         current.start(1000);
         setActive(true);
       } catch (error) {
@@ -113,7 +176,7 @@ export function DocumentControls({
       );
     const file = data.get("file");
     if (!(file instanceof File) || file.size === 0 || file.size > maxBytes) {
-      setStatus("Choose a file up to 8 MiB.");
+      setStatus(`Choose a file up to ${limit} MiB.`);
       return;
     }
     setStatus("");
@@ -155,15 +218,28 @@ export function DocumentControls({
               type="checkbox"
               checked={consent}
               onChange={(event) => setConsent(event.target.checked)}
-              disabled={active}
+              disabled={active || starting}
             />{" "}
-            I obtained consent to record this consultation.
+            I obtained consent to record and store consultation audio.
           </label>
           <div className="flex flex-wrap gap-2">
             {active ? (
-              <Button type="button" onClick={() => recorder.current?.stop()}>
-                Stop recording
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const current = recorder.current;
+                    if (current?.state === "recording") current.pause();
+                    else if (current?.state === "paused") current.resume();
+                  }}
+                >
+                  {paused ? "Resume recording" : "Pause recording"}
+                </Button>
+                <Button type="button" onClick={() => recorder.current?.stop()}>
+                  Stop recording
+                </Button>
+              </>
             ) : (
               <Button
                 type="button"
@@ -180,6 +256,28 @@ export function DocumentControls({
               </Button>
             )}
           </div>
+          {active && (
+            <p className="text-sm tabular-nums">
+              Recording duration: {Math.floor(elapsed / 1000)} s
+              {paused && " · Paused"}
+            </p>
+          )}
+          {!active && (
+            <label className="block text-sm">
+              Choose WebM audio (up to {limit} MiB)
+              <input
+                type="file"
+                accept="audio/webm"
+                className="mt-2 block max-w-full"
+                disabled={!consent || starting || progress !== null}
+                onChange={(event) => {
+                  selectAudio(event.currentTarget.files?.[0]);
+                  event.currentTarget.value = "";
+                }}
+              />
+            </label>
+          )}
+          {clip && <p className="break-words text-sm">{clip.name}</p>}
           {clip && (
             <audio
               controls

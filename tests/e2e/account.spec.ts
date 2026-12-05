@@ -12,8 +12,13 @@ import { Secret, TOTP } from "otpauth";
 
 const mailOrigin = process.env.E2E_MAILPIT_URL;
 
-async function captureP0(page: Page, panel: Locator, name: string) {
-  if (process.env.E2E_P0_SCREENSHOTS !== "true") return;
+async function captureP0(
+  page: Page,
+  panel: Locator,
+  name: string,
+  enabled = process.env.E2E_P0_SCREENSHOTS === "true",
+) {
+  if (!enabled) return;
   const original = page.viewportSize();
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const [size, [width, height]] of Object.entries({
@@ -40,6 +45,7 @@ async function openEmailLink(
   request: APIRequestContext,
   email: string,
   subject: string,
+  minimumMatches = 1,
 ) {
   let verificationUrl = "";
   await expect
@@ -52,10 +58,12 @@ async function openEmailLink(
         if (!response.ok()) return "";
         const result: { messages: { ID: string; Subject: string }[] | null } =
           await response.json();
-        const matching = result.messages?.find((message) =>
-          message.Subject.toLowerCase().includes(subject),
-        );
-        if (!matching) return "";
+        const matches =
+          result.messages?.filter((message) =>
+            message.Subject.toLowerCase().includes(subject),
+          ) ?? [];
+        if (matches.length < minimumMatches) return "";
+        const [matching] = matches;
         const details = await request.get(
           new URL(`/api/v1/message/${matching.ID}`, mailOrigin!).href,
         );
@@ -87,7 +95,7 @@ async function startAccount(
   password: string,
 ) {
   await page.goto("/register");
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Create patient account" }).click();
   await expect(page.getByRole("status")).toContainText("Check your email");
@@ -130,7 +138,7 @@ test("confirm account, request onboarding, reset password and enroll TOTP", asyn
   await expect(
     page.getByRole("heading", { name: "Forgot password" }),
   ).toBeVisible();
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Send reset link" }).click();
   await expect(page.getByRole("status")).toContainText("check your email");
   await openEmailLink(page, request, email, "reset your password");
@@ -140,7 +148,7 @@ test("confirm account, request onboarding, reset password and enroll TOTP", asyn
   await expect(
     page.getByText("Password updated. Sign in with your new password."),
   ).toBeVisible();
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill(newPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText(`${organization} · pending`)).toBeVisible();
@@ -151,11 +159,56 @@ test("confirm account, request onboarding, reset password and enroll TOTP", asyn
   expect(platform?.status()).toBe(404);
 });
 
+test("an unverified account can request a new verification email and sign in", async ({
+  page,
+  request,
+}) => {
+  test.skip(!mailOrigin, "Requires local Supabase Auth and Mailpit.");
+  const email = `synthetic-${randomUUID()}@example.test`;
+  const password = randomUUID();
+  await page.goto("/register");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Create patient account" }).click();
+  await expect(page.getByRole("status")).toContainText("Check your email");
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByText("Sign-in was unsuccessful.", { exact: false }),
+  ).toBeVisible();
+  await page.goto("/auth/callback/signup?code=invalid");
+  await expect(
+    page.getByText("The email link is invalid or expired.", { exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Account email to verify").fill(email);
+  // Match the local Auth confirmation resend cooldown in supabase/config.toml.
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  await page.getByRole("button", { name: "Send verification link" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "check your email for a new link",
+  );
+  await openEmailLink(page, request, email, "confirm your email address", 2);
+  await expect(
+    page.getByRole("heading", { name: "Account workspace" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Account workspace" }),
+  ).toBeVisible();
+});
+
 test("public demo request is accepted by the database", async ({ page }) => {
   test.skip(!mailOrigin, "Requires the local Supabase stack.");
   await page.goto("/demo");
   await page.getByLabel("Name").fill("Synthetic Demo Tester");
-  await page.getByLabel("Email").fill(`synthetic-${randomUUID()}@example.test`);
+  await page
+    .getByLabel("Email", { exact: true })
+    .fill(`synthetic-${randomUUID()}@example.test`);
   await page
     .getByLabel("Message")
     .fill("Please demonstrate the synthetic clinic workflow.");
@@ -292,6 +345,30 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         })
         .toBe(true);
     }
+    const reviewerEmail = `synthetic-${randomUUID()}@example.test`;
+    await page.getByLabel("Invitee email").fill(reviewerEmail);
+    await page.locator('select[name="role"]').selectOption({ label: "DOCTOR" });
+    await page
+      .locator('select[name="branch"]')
+      .selectOption({ label: "Synthetic Main Branch" });
+    await page.getByRole("button", { name: "Invite staff" }).click();
+    await expect(
+      page.getByText(`${reviewerEmail} · DOCTOR · pending`),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
+    await page
+      .getByLabel("Require an independent co-sign on new submissions")
+      .check();
+    await page.getByRole("button", { name: "Save review policy" }).click();
+    await expect(page.getByRole("status")).toContainText("Changes saved.");
+    await page
+      .getByLabel("Maximum medication entries per prescription")
+      .fill("2");
+    await page.getByRole("button", { name: "Save prescription limit" }).click();
+    await expect(
+      page.getByLabel("Maximum medication entries per prescription"),
+    ).toHaveValue("2");
+    await page.getByRole("link", { name: "Invitations", exact: true }).click();
     const receptionEmail = `synthetic-${randomUUID()}@example.test`;
     await page.getByLabel("Invitee email").fill(receptionEmail);
     await page
@@ -305,10 +382,18 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       page.getByText(`${receptionEmail} · RECEPTIONIST · pending`),
     ).toBeVisible();
     const staffContext = await browser.newContext({ baseURL });
+    const reviewerContext = await browser.newContext({ baseURL });
     const receptionContext = await browser.newContext({ baseURL });
     const patientContext = await browser.newContext({ baseURL });
     try {
       const doctor = await staffContext.newPage();
+      const reviewer = await reviewerContext.newPage();
+      await startAccount(reviewer, request, reviewerEmail, randomUUID());
+      await reviewer.getByRole("button", { name: "Accept invitation" }).click();
+      await expect(
+        reviewer.getByText(`${organization} · DOCTOR`),
+      ).toBeVisible();
+
       const desk = await receptionContext.newPage();
       const patient = await patientContext.newPage();
       const patientEmail = `synthetic-${randomUUID()}@example.test`;
@@ -368,10 +453,15 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
 
       await patient.getByLabel("Chief complaint").fill("Synthetic complaint");
       await patient.getByLabel("Symptoms").fill("Synthetic symptoms");
-      await patient.getByRole("checkbox", { name: /I confirm/ }).check();
+      const intakeConsent = patient.getByRole("checkbox", {
+        name: /I confirm/,
+      });
+      await intakeConsent.check();
       await patient.getByRole("button", { name: "Confirm intake" }).click();
+      await expect(intakeConsent).not.toBeChecked();
       await expect(patient.getByText("Changes saved.")).toBeVisible();
 
+      let citedReport: string | null = null;
       if (process.env.E2E_CARE_STORAGE === "true") {
         await patient.locator('input[type="file"]').setInputFiles({
           name: "synthetic-report.pdf",
@@ -382,6 +472,7 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
           (response) =>
             new URL(response.url()).pathname === "/api/care/documents" &&
             response.request().method() === "POST",
+          { timeout: 12000 },
         );
         await patient
           .getByRole("button", { name: "Upload private document" })
@@ -390,6 +481,8 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         const link = patient.getByRole("link", { name: /^Download report/ });
         await expect(link).toBeVisible();
         const href = await link.getAttribute("href");
+        citedReport = new URL(href!, baseURL).searchParams.get("path");
+        expect(citedReport).toBeTruthy();
         expect((await patient.request.get(href!)).status()).toBe(200);
         expect((await desk.request.get(href!)).status()).toBe(404);
       }
@@ -422,6 +515,54 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         .click();
       await expect(doctor.getByText("Synthetic complaint")).toBeVisible();
       await doctor.getByRole("button", { name: "Start consultation" }).click();
+      await doctor.getByText("Record patient history", { exact: true }).click();
+      const historyForm = doctor.locator("form").filter({
+        has: doctor.getByRole("button", { name: "Add history entry" }),
+      });
+      await historyForm
+        .locator('[name="category"]')
+        .selectOption("family_history");
+      await historyForm
+        .locator('[name="entry_status"]')
+        .selectOption("unknown");
+      await historyForm
+        .getByRole("button", { name: "Add history entry" })
+        .click();
+      await expect(
+        doctor.getByText("Family history · Unknown", { exact: true }),
+      ).toBeVisible();
+
+      await doctor.getByText("Record allergy", { exact: true }).click();
+      const allergyForm = doctor.locator("form").filter({
+        has: doctor.getByRole("button", { name: "Add allergy entry" }),
+      });
+      await allergyForm
+        .locator('[name="substance"]')
+        .fill("Synthetic allergen");
+      await allergyForm.locator('[name="severity"]').selectOption("unknown");
+      await allergyForm
+        .getByRole("button", { name: "Add allergy entry" })
+        .click();
+      await expect(
+        doctor.getByText("Synthetic allergen · reported", { exact: true }),
+      ).toBeVisible();
+      await doctor.locator('input[name="temperature_c"]').fill("36.8");
+      await doctor.locator('input[name="height_cm"]').fill("175");
+      await doctor.locator('input[name="weight_kg"]').fill("70");
+      await doctor.getByRole("button", { name: "Save vitals" }).click();
+      await expect(doctor.getByText("36.8", { exact: true })).toBeVisible();
+      await expect(doctor.getByText("22.9", { exact: true })).toBeVisible();
+      await captureP0(
+        doctor,
+        doctor.locator("section").filter({
+          has: doctor.getByRole("heading", {
+            name: "Visit vitals",
+            exact: true,
+          }),
+        }),
+        "visit-vitals",
+      );
+
       if (process.env.E2E_CARE_STORAGE === "true") {
         const report = doctor.getByRole("link", { name: /^Download report/ });
         await expect(report).toBeVisible();
@@ -437,9 +578,24 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         await expect(
           doctor.getByRole("button", { name: "Stop recording" }),
         ).toBeVisible();
+        await doctor.getByRole("button", { name: "Pause recording" }).click();
+        await expect(
+          doctor.getByRole("button", { name: "Resume recording" }),
+        ).toBeVisible();
+        await doctor.getByRole("button", { name: "Resume recording" }).click();
+        await expect(
+          doctor.getByRole("button", { name: "Pause recording" }),
+        ).toBeVisible();
         await doctor.waitForTimeout(1200);
         await doctor.getByRole("button", { name: "Stop recording" }).click();
         await expect(doctor.locator("audio")).toBeVisible();
+        const recording = await doctor
+          .locator("audio")
+          .evaluate(async (element: HTMLAudioElement) =>
+            Array.from(
+              new Uint8Array(await (await fetch(element.src)).arrayBuffer()),
+            ),
+          );
         await doctor
           .getByRole("button", { name: "Save private recording" })
           .click();
@@ -455,7 +611,105 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         await expect(
           doctor.getByRole("link", { name: /^Download recording/ }),
         ).toHaveCount(0);
+        await doctor
+          .getByRole("checkbox", { name: /I obtained consent/ })
+          .check();
+        await doctor.getByLabel(/Choose WebM audio/).setInputFiles({
+          name: "synthetic-consultation.webm",
+          mimeType: "audio/webm",
+          buffer: Buffer.from(recording),
+        });
+        await expect(
+          doctor.getByText("synthetic-consultation.webm", { exact: true }),
+        ).toBeVisible();
+        await doctor
+          .getByRole("button", { name: "Save private recording" })
+          .click();
+        await expect(
+          doctor.getByRole("link", { name: /^Download recording/ }),
+        ).toBeVisible();
+        doctor.once("dialog", (dialog) => dialog.accept());
+        await doctor.getByRole("button", { name: "Delete recording" }).click();
+        await expect(
+          doctor.getByRole("link", { name: /^Download recording/ }),
+        ).toHaveCount(0);
       }
+      const segments = doctor.locator("#transcript-segments");
+      const newSegment = segments.locator("form").filter({
+        has: doctor.getByRole("button", { name: "Add transcript segment" }),
+      });
+      await newSegment.getByLabel("Speaker label").selectOption("patient");
+      await newSegment
+        .getByLabel("Manual timestamp (elapsed seconds)")
+        .fill("12");
+      await newSegment
+        .getByLabel("Original segment text")
+        .fill("Synthetic नमस्कार");
+      await newSegment
+        .getByRole("button", { name: "Add transcript segment" })
+        .click();
+      const savedSegment = segments.getByText("Segment 1 · patient · 12s", {
+        exact: true,
+      });
+      await savedSegment.click({ timeout: 8000 });
+      const revisionForm = segments
+        .locator("details")
+        .filter({ hasText: "Segment 1 · patient · 12s" });
+      await revisionForm
+        .getByLabel("Corrected segment text")
+        .fill("Synthetic सुधारणा", { timeout: 8000 });
+      await revisionForm
+        .getByLabel("Manual timestamp (elapsed seconds)")
+        .fill("13");
+      await revisionForm
+        .getByRole("button", { name: "Save segment revision" })
+        .click();
+      const revisedSegment = segments
+        .locator("details")
+        .filter({ hasText: "Segment 1 · patient · 13s" });
+      await expect(revisedSegment).toBeVisible();
+      const historyLink = revisedSegment.getByRole("link", {
+        name: "View segment 1 history",
+      });
+      if (!(await historyLink.isVisible()))
+        await revisedSegment.locator("summary").click();
+      await historyLink.click({ timeout: 8000 });
+      const versions = segments.locator("#transcript-version-history");
+      await expect(versions.getByText("Synthetic नमस्कार")).toBeVisible();
+      await expect(versions.getByText("Synthetic सुधारणा")).toBeVisible();
+      await segments.getByLabel("Search transcript segments").fill("नमस्कार");
+      await expect(revisedSegment).toBeVisible();
+      await doctor.getByText("Vitals trends", { exact: true }).click();
+      await expect(
+        doctor.getByText(
+          "At least two visits with the same measurement are needed to show a trend.",
+        ),
+      ).toBeVisible();
+      const encounter = doctor.getByRole("region", {
+        name: "Clinical encounter",
+      });
+      await expect(
+        encounter.getByRole("complementary", { name: "Patient context" }),
+      ).toBeVisible();
+      await expect(
+        encounter.getByRole("complementary", { name: "Clinical review" }),
+      ).toBeVisible();
+      await expect(
+        encounter.getByRole("button", { name: "Copy SOAP for EHR" }),
+      ).toBeVisible();
+      const vitalsFilterPage = await staffContext.newPage();
+      await vitalsFilterPage.goto(doctor.url());
+      await vitalsFilterPage
+        .getByText("Vitals trends", { exact: true })
+        .click();
+      await vitalsFilterPage.getByLabel("Vitals from (UTC)").fill("2099-01-01");
+      await vitalsFilterPage
+        .getByRole("button", { name: "Filter vitals" })
+        .click();
+      await expect(
+        vitalsFilterPage.getByText("No measurements in this date range."),
+      ).toBeVisible();
+      await vitalsFilterPage.close();
       for (const field of ["Subjective", "Objective", "Assessment", "Plan"])
         await doctor
           .getByLabel(field, { exact: true })
@@ -470,7 +724,92 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
             .locator(`[name="${field}-${index}"]`)
             .fill("Synthetic fixture");
       }
+      await doctor.locator('[name="generic_name-0"]').fill("Synthetic generic");
+      await doctor.locator('[name="quantity-0"]').fill("12.5");
+      await doctor.locator('[name="quantity_unit-0"]').fill("Synthetic units");
+      const transcript = doctor.getByLabel("Manual transcript (internal)");
+      await transcript.fill("Synthetic transcript नमस्कार");
+      await expect(doctor.getByText("3 words · 28 characters")).toBeVisible();
+      await doctor.getByLabel("Find exact text").fill("नमस्कार");
+      await doctor.getByRole("button", { name: "Find next" }).click();
+      await expect(doctor.getByText("Match selected.")).toBeVisible();
+      expect(
+        await transcript.evaluate((field: HTMLTextAreaElement) =>
+          field.value.slice(field.selectionStart, field.selectionEnd),
+        ),
+      ).toBe("नमस्कार");
+      doctor.once("dialog", (dialog) => dialog.accept());
+      await doctor.getByRole("button", { name: "Clear transcript" }).click();
+      await expect(transcript).toHaveValue("");
+      await transcript.fill("Synthetic transcript नमस्कार");
       await doctor.getByRole("button", { name: "Save draft" }).click();
+      await expect(
+        doctor.getByText("Autosave is on for this draft."),
+      ).toBeVisible();
+      const objective = doctor.locator('textarea[name="objective"]');
+      await expect(objective).toBeVisible();
+      await objective.fill("Synthetic Objective updated by autosave", {
+        timeout: 5000,
+      });
+      await expect(
+        doctor
+          .locator("[data-clinical-draft]")
+          .getByRole("status")
+          .filter({ hasText: "Draft saved" }),
+      ).toBeVisible();
+      await Promise.all([
+        doctor.waitForEvent("load"),
+        doctor
+          .getByRole("button", { name: "Refresh review and evidence" })
+          .click(),
+      ]);
+      await expect(objective).toHaveValue(
+        "Synthetic Objective updated by autosave",
+      );
+
+      const otherDraft = await staffContext.newPage();
+      await otherDraft.goto(doctor.url());
+      await otherDraft
+        .locator('textarea[name="objective"]')
+        .fill("Newer objective from another tab", { timeout: 10000 });
+      await expect(
+        otherDraft
+          .locator("[data-clinical-draft]")
+          .getByRole("status")
+          .filter({ hasText: "Draft saved" }),
+      ).toBeVisible();
+      await objective.fill("Local objective before choosing a resolution");
+      const conflict = doctor.getByRole("region", { name: "Draft conflict" });
+      await conflict
+        .getByRole("button", { name: "Compare saved draft" })
+        .click({ timeout: 10000 });
+      await expect(
+        conflict.getByText("Newer objective from another tab"),
+      ).toBeVisible();
+      await expect(
+        conflict.getByText("Local objective before choosing a resolution"),
+      ).toBeVisible();
+      await objective.fill("Synthetic Objective updated by autosave");
+      doctor.once("dialog", (dialog) => dialog.accept());
+      await conflict.getByRole("button", { name: "Save current form" }).click();
+      await expect(
+        doctor
+          .locator("[data-clinical-draft]")
+          .getByRole("status")
+          .filter({ hasText: "Draft saved" }),
+      ).toBeVisible();
+      await otherDraft.reload();
+      await expect(
+        otherDraft.locator('textarea[name="objective"]'),
+      ).toHaveValue("Synthetic Objective updated by autosave");
+      await otherDraft.close();
+      await Promise.all([
+        doctor.waitForEvent("load"),
+        doctor
+          .getByRole("button", { name: "Refresh review and evidence" })
+          .click(),
+      ]);
+
       const evidenceForm = doctor.locator("form").filter({
         has: doctor.getByRole("button", { name: "Save evidence review" }),
       });
@@ -506,13 +845,103 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
         .getByRole("button", { name: "Save claim decision" })
         .click({ timeout: 5000 });
       await expect(claimHeading).toContainText("supported");
+      if (citedReport) {
+        const kind = claimForm.locator('select[name="kind"]');
+        if (!(await kind.isVisible())) await claimHeading.click();
+        await kind.selectOption("document");
+        await claimForm.locator('input[name="locator"]').fill(citedReport);
+        await claimForm.locator('input[name="page"]').fill("1");
+        await claimForm
+          .getByRole("button", { name: "Save claim decision" })
+          .click();
+        const citation = claimSection.getByText(/document.*page 1/i);
+        await expect(citation).toBeAttached();
+        if (!(await citation.isVisible())) await claimHeading.click();
+        await expect(citation).toBeVisible();
+      }
       await captureP0(
         doctor,
         doctor.locator("#clinical-claims"),
         "clinical-claims",
       );
-      await doctor.getByRole("button", { name: "Submit for review" }).click();
-      await doctor.getByRole("button", { name: "Approve record" }).click();
+      const coding = doctor.locator("#clinical-coding");
+      await coding.getByLabel("Diagnosis code", { exact: true }).fill("Z00.0");
+      await coding.getByLabel("Code description").fill("Synthetic examination");
+      await coding.getByLabel("Terminology edition").fill("2025");
+      await coding.locator('select[name="claim"]').selectOption({ index: 1 });
+      await coding.getByRole("checkbox").check();
+      await coding
+        .getByRole("button", { name: "Confirm diagnosis code" })
+        .click();
+      await expect(
+        coding.getByText("Z00.0 · Synthetic examination", { exact: true }),
+      ).toBeVisible();
+      const safety = doctor.locator("#clinical-safety");
+      await safety.getByText("Record safety review", { exact: true }).click();
+      await safety
+        .getByLabel("Safety evidence source")
+        .fill("Synthetic patient history");
+      await safety
+        .getByLabel("Safety explanation")
+        .fill("Reviewed the synthetic allergy history");
+      await safety
+        .getByLabel("Related clinical claim")
+        .selectOption({ index: 1 });
+      await safety.getByRole("checkbox").check();
+      await safety.getByRole("button", { name: "Save safety review" }).click();
+      await expect(
+        safety.getByText("Reviewed the synthetic allergy history", {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await captureP0(
+        doctor,
+        encounter,
+        "clinical-workstation",
+        process.env.E2E_WORKSTATION_SCREENSHOTS === "true",
+      );
+      await doctor
+        .locator('select[name="reviewer"]')
+        .selectOption({ index: 1 });
+      await doctor
+        .getByRole("button", { name: "Assign independent review" })
+        .click();
+      await expect(doctor.getByText(/Pending review/)).toBeVisible();
+      await expect(
+        doctor.getByRole("button", { name: "Approve record" }),
+      ).toHaveCount(0);
+      await reviewer.goto("/doctor/reviews");
+      await expect(
+        reviewer.getByText("Synthetic Assessment", { exact: true }),
+      ).toBeVisible();
+      await reviewer
+        .getByRole("link", { name: "Open assigned evidence" })
+        .click();
+      await expect(
+        reviewer.getByRole("heading", {
+          name: "Evidence for assigned revision",
+        }),
+      ).toBeVisible();
+      await expect(
+        reviewer.getByText("Synthetic complaint", { exact: true }),
+      ).toBeVisible();
+      await reviewer
+        .getByLabel("Review comment")
+        .fill("Synthetic independent review complete.");
+      let citedDownload: string | null = null;
+      if (citedReport) {
+        const link = reviewer.getByRole("link", {
+          name: "Download cited report · page 1",
+        });
+        citedDownload = await link.getAttribute("href", { timeout: 8000 });
+        expect((await reviewer.request.get(citedDownload!)).status()).toBe(200);
+        expect((await desk.request.get(citedDownload!)).status()).toBe(404);
+      }
+      await reviewer.getByRole("button", { name: "Co-sign record" }).click();
+      await expect(reviewer.getByText("Review decision saved.")).toBeVisible();
+      if (citedDownload)
+        expect((await reviewer.request.get(citedDownload)).status()).toBe(404);
+      await doctor.reload();
       await doctor.getByRole("button", { name: "Release to patient" }).click();
       await expect(doctor.getByText("released", { exact: true })).toBeVisible();
       const printable = await doctor
@@ -526,6 +955,23 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       expect(
         (await printPage.pdf({ format: "A4" })).subarray(0, 4).toString(),
       ).toBe("%PDF");
+      const prescription = await doctor
+        .getByRole("link", { name: "Open printable prescription" })
+        .getAttribute("href");
+      await printPage.goto(prescription!);
+      await expect(
+        printPage.getByRole("heading", { name: "MedScribeAI prescription" }),
+      ).toBeVisible();
+      await expect(
+        printPage.getByText("Synthetic medication 2", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        printPage.getByText("Synthetic Assessment", { exact: true }),
+      ).toHaveCount(0);
+      expect((await desk.request.get(prescription!)).status()).toBe(404);
+      expect(
+        (await printPage.pdf({ format: "A4" })).subarray(0, 4).toString(),
+      ).toBe("%PDF");
       await printPage.close();
       await patient.reload();
       await patient.getByText(/^Version 1 ·/).click();
@@ -535,12 +981,28 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await expect(
         patient.getByText("Synthetic medication 2", { exact: true }),
       ).toBeVisible();
+      await expect(
+        patient.getByText("Synthetic generic", { exact: true }),
+      ).toBeVisible();
+      await expect(patient.getByText("12.5", { exact: true })).toBeVisible();
       await patient
         .getByRole("link", { name: "Print released record" })
         .click();
       await expect(
         patient.getByRole("heading", { name: "Released medical record" }),
       ).toBeVisible();
+      await patient
+        .getByRole("link", { name: "Open printable prescription" })
+        .click();
+      await expect(
+        patient.getByRole("heading", { name: "Released prescription" }),
+      ).toBeVisible();
+      await expect(
+        patient.getByText("Synthetic medication 2", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        patient.getByText("Synthetic Assessment", { exact: true }),
+      ).toHaveCount(0);
       await patient.goto("/workspace/notifications");
       const release = patient
         .getByRole("listitem")
@@ -646,6 +1108,7 @@ test("verified platform operator approves onboarding, suspends a tenant and sees
       await admin.goto("/platform/organizations");
     } finally {
       await staffContext.close();
+      await reviewerContext.close();
       await receptionContext.close();
       await patientContext.close();
     }

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { siteUrl } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
 
-const maxBytes = 8 * 1024 * 1024;
+import { careUploadLimit } from "@/lib/care-upload-limit";
 const bucket = "care-private";
 const signatures: Record<string, { extension: string; bytes: number[] }> = {
   "application/pdf": { extension: "pdf", bytes: [37, 80, 68, 70, 45] },
@@ -18,6 +18,7 @@ async function authorize() {
 }
 
 export async function POST(request: Request) {
+  const maxBytes = careUploadLimit();
   if (request.headers.get("origin") !== siteUrl.origin)
     return new Response(null, { status: 403 });
   const client = await authorize();
@@ -101,15 +102,23 @@ export async function GET(request: Request) {
     object_path: path.data,
     operation: "read",
   });
-  if (allowed !== true) return new Response(null, { status: 404 });
+  if (allowed !== true) {
+    const { data: cited } = await client.rpc("care_cosign_document_access", {
+      object_path: path.data,
+    });
+    if (cited !== true) return new Response(null, { status: 404 });
+  }
   const { data, error } = await client.storage.from(bucket).download(path.data);
   if (error || !data) return new Response(null, { status: 404 });
   const filename = path.data.split("/").at(-1);
+  const audio =
+    path.data.endsWith(".webm") &&
+    new URL(request.url).searchParams.get("play") === "1";
   return new Response(data, {
     headers: {
       "Cache-Control": "private, no-store",
-      "Content-Type": "application/octet-stream",
-      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Type": audio ? "audio/webm" : "application/octet-stream",
+      "Content-Disposition": `${audio ? "inline" : "attachment"}; filename="${filename}"`,
       "X-Content-Type-Options": "nosniff",
     },
   });

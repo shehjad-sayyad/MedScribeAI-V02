@@ -1,11 +1,24 @@
+import { careUploadLimit } from "@/lib/care-upload-limit";
+import { PatientRegistry, type RegistryEntry } from "./patient-registry";
+import { VitalTrend } from "./vital-trends";
+import { VisitHistoryPanel, type VisitHistoryEntry } from "./visit-history";
+import {
+  prescriptionFields,
+  type PrescriptionFields,
+} from "@/lib/prescription-fields";
+import { TranscriptSegmentSearch } from "./transcript-segment-search";
+import { TranscriptEditor } from "./transcript-editor";
 import { VisitInterview, type InterviewRun } from "./interview";
 import type { InterviewQuestion } from "@/lib/interview";
 import {
   consultationLanguages,
   consultationLanguage,
 } from "@/lib/clinical-language";
+import { ClinicalSafety, type SafetyReview } from "./safety-review";
+import { DiagnosisCoding, type Diagnosis } from "./diagnosis-coding";
 import { ClinicalClaims, type Claim } from "./claims";
 import { AppointmentCalendar } from "./appointment-calendar";
+import { SoapCopy } from "./soap-copy";
 import { DraftGuard } from "./draft-guard";
 import {
   patientCopy,
@@ -22,6 +35,92 @@ import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/brand";
 import { saveCare } from "./actions";
+
+const vitalFields = [
+  ["systolic_mmhg", "Systolic pressure (mmHg)", 1, 400, 1],
+  ["diastolic_mmhg", "Diastolic pressure (mmHg)", 1, 400, 1],
+  ["pulse_bpm", "Pulse (beats/min)", 1, 400, 1],
+  ["temperature_c", "Temperature (°C)", 1, 80, 0.1],
+  ["oxygen_percent", "Oxygen saturation (%)", 0, 100, 1],
+  ["respiratory_rate", "Respiratory rate (breaths/min)", 1, 300, 1],
+  ["height_cm", "Height (cm)", 20, 300, 0.1],
+  ["weight_kg", "Weight (kg)", 0.1, 700, 0.1],
+] as const;
+const vitalSources = {
+  clinician_measured: "Clinician measured",
+  patient_report: "Patient report",
+  existing_record: "Existing record",
+  not_documented: "Not documented",
+};
+const vitalColumns =
+  "id, visit_id, recorded_at, systolic_mmhg, diastolic_mmhg, pulse_bpm, temperature_c, oxygen_percent, respiratory_rate, height_cm, weight_kg, bmi, measurement_source, replaces";
+type VitalRow = {
+  id: string;
+  visit_id: string;
+  recorded_at: string;
+  bmi: number | null;
+  measurement_source: keyof typeof vitalSources;
+  replaces: string | null;
+} & Record<(typeof vitalFields)[number][0], number | null>;
+
+function VitalInputs({ row }: { row?: VitalRow }) {
+  return (
+    <>
+      {row && <input type="hidden" name="previous" value={row.id} />}
+      <label className="block text-sm">
+        Measurement source
+        <select
+          name="measurement_source"
+          className="field"
+          defaultValue={row?.measurement_source ?? "clinician_measured"}
+        >
+          {Object.entries(vitalSources).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {vitalFields.map(([name, label, min, max, step]) => (
+          <label key={name} className="text-sm">
+            {label}
+            <input
+              className="field"
+              name={name}
+              type="number"
+              min={min}
+              max={max}
+              step={step}
+              defaultValue={row?.[name] ?? undefined}
+            />
+          </label>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function VitalMeasurements({ row }: { row: VitalRow }) {
+  return (
+    <dl className="grid grid-cols-2 gap-2 text-sm">
+      {vitalFields
+        .filter(([key]) => row[key] !== null)
+        .map(([key, label]) => (
+          <div key={key}>
+            <dt>{label}</dt>
+            <dd>{row[key]}</dd>
+          </div>
+        ))}
+      {row.bmi !== null && (
+        <div>
+          <dt>BMI (kg/m²)</dt>
+          <dd>{row.bmi}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
 
 type Route = "reception" | "patient" | "doctor";
 type Context = {
@@ -70,20 +169,16 @@ export type RecordRow = {
   assessment: string;
   plan: string;
   transcript?: string;
-  medications?: {
-    medication: string;
-    dosage: string;
-    frequency: string;
-    duration: string;
-    instructions: string;
-  }[];
+  medications?: PrescriptionFields[];
   medication: string;
+  strength?: string;
+  route?: string;
   dosage: string;
   frequency: string;
   duration: string;
   instructions: string;
   released_at?: string;
-};
+} & PrescriptionFields;
 type Intake = {
   complaint: string;
   symptoms: string;
@@ -93,7 +188,20 @@ type Intake = {
   allergies: string;
   history: string;
 };
+type TranscriptSegment = {
+  position: number;
+  revision: number;
+  speaker: string;
+  elapsed_seconds: number | null;
+  original_text: string;
+  corrected_text: string | null;
+  recorded_at: string;
+};
+
 export type CareQuery = {
+  transcriptHistory?: string;
+  vitalsFrom?: string;
+  vitalsTo?: string;
   branch?: string;
   visit?: string;
   result?: string;
@@ -152,6 +260,7 @@ function Form({
   visit,
   children,
   label,
+  autosaveRevision,
 }: {
   route: Route;
   action: string;
@@ -159,6 +268,7 @@ function Form({
   visit?: string;
   children?: React.ReactNode;
   label: string;
+  autosaveRevision?: number;
 }) {
   return (
     <form
@@ -166,7 +276,12 @@ function Form({
       className="space-y-3"
       data-clinical-draft={action === "record" ? true : undefined}
     >
-      {action === "record" && <DraftGuard />}
+      {action === "record" && (
+        <DraftGuard
+          key={`${visit}-${autosaveRevision ?? "manual"}`}
+          autosave={autosaveRevision !== undefined}
+        />
+      )}
       <input type="hidden" name="route" value={route} />
       <input type="hidden" name="action" value={action} />
       <input
@@ -458,14 +573,6 @@ const soap = [
   ["assessment", "Assessment"],
   ["plan", "Plan"],
 ] as const;
-const rx = [
-  ["medication", "Medication"],
-  ["dosage", "Dosage"],
-  ["frequency", "Frequency"],
-  ["duration", "Duration"],
-  ["instructions", "Instructions"],
-] as const;
-
 export function RecordView({ record }: { record: RecordRow }) {
   return (
     <article className="space-y-3 break-words print:break-inside-avoid">
@@ -476,22 +583,34 @@ export function RecordView({ record }: { record: RecordRow }) {
           <p className="whitespace-pre-wrap text-sm">{record[key]}</p>
         </div>
       ))}
-      {(record.medications ?? (record.medication ? [record] : [])).map(
-        (item, index) => (
-          <dl
-            key={index}
-            className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-sm"
-          >
-            {rx.map(([key, label]) => (
-              <div key={key}>
-                <dt className="font-semibold">{label}</dt>
-                <dd>{item[key]}</dd>
-              </div>
-            ))}
-          </dl>
-        ),
-      )}
+      <PrescriptionItems record={record} />
     </article>
+  );
+}
+
+export function hasPrescription(record: RecordRow) {
+  return record.medications
+    ? record.medications.length > 0
+    : Boolean(record.medication);
+}
+
+export function PrescriptionItems({ record }: { record: RecordRow }) {
+  return (record.medications ?? (record.medication ? [record] : [])).map(
+    (item, index) => (
+      <dl
+        key={index}
+        className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-sm print:break-inside-avoid"
+      >
+        {prescriptionFields
+          .filter(([key]) => item[key])
+          .map(([key, label]) => (
+            <div key={key}>
+              <dt className="font-semibold">{label}</dt>
+              <dd className="break-words">{item[key]}</dd>
+            </div>
+          ))}
+      </dl>
+    ),
   );
 }
 
@@ -507,6 +626,88 @@ type EvidenceReview = {
   reviewed_at: string;
 };
 
+type CosignHistory = {
+  revision: number;
+  decision: string | null;
+  review_comment: string | null;
+};
+type CosignCandidate = { id: string; name: string };
+type AssignmentDetails = {
+  reviewer: string | null;
+  history: { id: number; reason: string; happened_at: string }[];
+};
+function TranscriptSegmentForm({
+  location,
+  visit,
+  position,
+  segment,
+}: {
+  location: Context;
+  visit: string;
+  position: number;
+  segment?: TranscriptSegment;
+}) {
+  return (
+    <Form
+      route="doctor"
+      action="transcript-segment"
+      location={location}
+      visit={visit}
+      label={segment ? "Save segment revision" : "Add transcript segment"}
+    >
+      <input type="hidden" name="position" value={position} />
+      <input
+        type="hidden"
+        name="segment-revision"
+        value={segment?.revision ?? 0}
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm">
+          Speaker label
+          <select
+            name="speaker"
+            className="field"
+            defaultValue={segment?.speaker ?? "unknown"}
+          >
+            <option value="unknown">Unknown</option>
+            <option value="clinician">Clinician</option>
+            <option value="patient">Patient</option>
+            <option value="interpreter">Interpreter</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          Manual timestamp (elapsed seconds)
+          <input
+            name="elapsed"
+            className="field"
+            type="number"
+            min={0}
+            max={86400}
+            defaultValue={segment?.elapsed_seconds ?? undefined}
+          />
+        </label>
+      </div>
+      {!segment && (
+        <TextArea
+          name="original"
+          label="Original segment text"
+          max={2000}
+          required
+        />
+      )}
+      {segment && (
+        <TextArea
+          name="correction"
+          label="Corrected segment text"
+          value={segment.corrected_text ?? ""}
+          max={2000}
+        />
+      )}
+    </Form>
+  );
+}
+
 function DoctorRecord({
   location,
   visit,
@@ -515,7 +716,14 @@ function DoctorRecord({
   intake,
   evidence,
   claims,
+  diagnoses,
+  safetyReviews,
   documents,
+  segments,
+  prescriptionLimit,
+  cosignCandidates,
+  cosignHistory,
+  assignment,
 }: {
   location: Context;
   visit: Visit;
@@ -524,7 +732,14 @@ function DoctorRecord({
   intake: Intake | null;
   evidence: EvidenceReview[];
   claims: Claim[];
+  diagnoses: Diagnosis[];
+  safetyReviews: SafetyReview[];
   documents: Attachment[];
+  segments: TranscriptSegment[];
+  prescriptionLimit: number;
+  cosignCandidates: CosignCandidate[];
+  cosignHistory: CosignHistory[];
+  assignment?: AssignmentDetails;
 }) {
   const next =
     record?.status === "draft"
@@ -535,285 +750,451 @@ function DoctorRecord({
           ? "released"
           : null;
   return (
-    <section className={panel}>
-      <h2 className="text-lg font-semibold">Clinical documentation</h2>
-      {record && (
-        <div>
-          <p className="mb-3 text-sm capitalize text-muted-foreground">
-            {words(record.status ?? "")}
-          </p>
-          <RecordView record={record} />
-          <Link
-            href={`/doctor/print/${record.id}`}
-            className="mt-3 inline-block text-sm text-primary underline"
-          >
-            Open printable record
-          </Link>
-        </div>
-      )}
-      {record && (
-        <section className="space-y-3 rounded-lg border border-border bg-background p-4">
-          <h3 className="font-semibold">Manual evidence review</h3>
-          <p className="text-sm text-muted-foreground">
-            Review a saved SOAP section against the original visit material.
-            Reviews belong to the saved revision.
-          </p>
-          {!intake && !record.transcript && (
-            <p className="text-sm">Visit intake and transcript are missing.</p>
-          )}
-          {(record.status === "draft" || record.status === "in_review") && (
+    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <section id="encounter-documentation" className={`${panel} min-w-0`}>
+        <h2 className="text-lg font-semibold">Clinical documentation</h2>
+        {record && (
+          <div>
+            <p className="mb-3 text-sm capitalize text-muted-foreground">
+              {words(record.status ?? "")}
+            </p>
+            <RecordView record={record} />
+            <Link
+              href={`/doctor/print/${record.id}`}
+              className="mt-3 inline-block text-sm text-primary underline"
+            >
+              Open printable record
+            </Link>
+            {["approved", "released"].includes(record.status ?? "") &&
+              hasPrescription(record) && (
+                <Link
+                  href={`/doctor/print/${record.id}?view=prescription`}
+                  className="ml-4 inline-block text-sm text-primary underline"
+                >
+                  Open printable prescription
+                </Link>
+              )}
+          </div>
+        )}
+        {record?.status !== "in_review" && (
+          <details open={!record || record.status === "draft"}>
+            <summary className="cursor-pointer font-semibold">
+              {record && record.status !== "draft"
+                ? "Create amendment"
+                : "SOAP editor"}
+            </summary>
             <Form
               route="doctor"
-              action="evidence"
+              action="record"
               location={location}
               visit={visit.id}
-              label="Save evidence review"
+              label="Save draft"
+              autosaveRevision={
+                record?.status === "draft" ? record.revision : undefined
+              }
             >
-              <input type="hidden" name="record" value={record.id} />
-              <input type="hidden" name="revision" value={record.revision} />
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Select
-                  name="section"
-                  label="SOAP section"
-                  options={soap
-                    .filter(([key]) => record[key].trim())
-                    .map(([id, name]) => ({ id, name }))}
-                />
-                <Select
-                  name="source"
-                  label="Evidence source"
-                  options={[
-                    { id: "none", name: "No source available" },
-                    ...(
-                      [
-                        "complaint",
-                        "symptoms",
-                        "history",
-                        "allergies",
-                        "medications",
-                      ] as const
-                    )
-                      .filter((key) => intake?.[key]?.trim())
-                      .map((id) => ({ id, name: `Intake · ${id}` })),
-                    ...(record.transcript?.trim()
-                      ? [{ id: "transcript", name: "Manual transcript" }]
-                      : []),
-                  ]}
-                />
-                <Select
-                  name="decision"
-                  label="Review decision"
-                  options={[
-                    "supported",
-                    "unsupported",
-                    "contradictory",
-                    "uncertain",
-                    "not_yet_verified",
-                  ].map((id) => ({ id, name: words(id) }))}
-                />
+              <details className="rounded border border-border p-2 text-sm">
+                <summary className="cursor-pointer font-medium">
+                  SOAP template guidance
+                </summary>
+                <dl className="mt-2 space-y-2">
+                  <div>
+                    <dt className="font-semibold">Subjective</dt>
+                    <dd>
+                      Document the patient’s account and relevant history.
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold">Objective</dt>
+                    <dd>
+                      Enter observations or measurements collected during the
+                      visit.
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold">Assessment</dt>
+                    <dd>Record your own clinical assessment.</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold">Plan</dt>
+                    <dd>Record your agreed next steps and follow-up.</dd>
+                  </div>
+                </dl>
+              </details>
+              <input
+                type="hidden"
+                name="version"
+                value={record?.version ?? 0}
+              />
+              <input
+                type="hidden"
+                name="revision"
+                value={record?.revision ?? 0}
+              />
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {soap.map(([key, label]) => (
+                  <div
+                    key={key}
+                    className="min-w-0 space-y-2 rounded-xl border border-border bg-background p-3"
+                  >
+                    <TextArea
+                      name={key}
+                      label={label}
+                      value={record?.[key]}
+                      max={10000}
+                    />
+                    <SoapCopy field={key} />
+                  </div>
+                ))}
               </div>
-              <TextArea name="explanation" label="Review notes" max={1000} />
-            </Form>
-          )}
-          {evidence.length > 0 && (
-            <ul className="divide-y divide-border">
-              {evidence.map((item) => (
-                <li key={item.id} className="py-2 text-sm">
-                  <details>
-                    <summary className="cursor-pointer capitalize">
-                      {item.section} · {words(item.decision)} ·{" "}
-                      {item.revision === record.revision
-                        ? "current revision"
-                        : `revision ${item.revision}`}
+              <SoapCopy />
+              <TranscriptEditor
+                key={`${visit.id}-${record?.revision ?? 0}`}
+                initialText={record?.transcript ?? ""}
+              />
+              <p className="text-sm text-muted-foreground">
+                Clinic limit: {prescriptionLimit} medication entries.
+              </p>
+              {Array.from(
+                {
+                  length: Math.max(
+                    prescriptionLimit,
+                    record?.medications?.length ?? 0,
+                  ),
+                },
+                (_, index) => (
+                  <details
+                    key={index}
+                    open={index === 0 || Boolean(record?.medications?.[index])}
+                  >
+                    <summary className="cursor-pointer text-sm font-semibold">
+                      Medication {index + 1}
                     </summary>
-                    <p className="mt-2 text-muted-foreground">
-                      <time dateTime={item.reviewed_at}>
-                        {item.reviewed_at.slice(0, 10)}
-                      </time>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      If recording a quantity, enter a positive number and its
+                      unit.
                     </p>
-                    <p className="mt-2 whitespace-pre-wrap break-words">
-                      {item.reviewed_text}
-                    </p>
-                    {item.source_text && (
-                      <blockquote className="mt-2 whitespace-pre-wrap break-words border-l-2 border-primary pl-3">
-                        {item.source_field}: {item.source_text}
-                      </blockquote>
-                    )}
-                    {item.explanation && (
-                      <p className="mt-2 whitespace-pre-wrap break-words">
-                        {item.explanation}
-                      </p>
-                    )}
+                    <fieldset className="mt-2 grid gap-3 sm:grid-cols-2">
+                      {prescriptionFields.map(([key, label, max]) => (
+                        <Field
+                          key={key}
+                          name={`${key}-${index}`}
+                          label={label}
+                          value={
+                            record?.medications?.[index]?.[key] ??
+                            (index === 0 ? record?.[key] : undefined)
+                          }
+                          max={max}
+                        />
+                      ))}
+                    </fieldset>
                   </details>
+                ),
+              )}
+            </Form>
+          </details>
+        )}
+        {history.length > 1 && (
+          <details>
+            <summary className="cursor-pointer font-semibold">
+              Version history
+            </summary>
+            <div className="mt-3 space-y-4">
+              {history.slice(1).map((row) => (
+                <RecordView key={row.id} record={row} />
+              ))}
+            </div>
+          </details>
+        )}
+      </section>
+      <aside
+        id="encounter-review"
+        className={`${panel} min-w-0`}
+        aria-label="Clinical review"
+      >
+        <h2 className="text-lg font-semibold">Clinical review</h2>
+        {record && (
+          <section className="space-y-3 rounded-lg border border-border bg-background p-4">
+            <h3 className="font-semibold">Manual evidence review</h3>
+            <p className="text-sm text-muted-foreground">
+              Review a saved SOAP section against the original visit material.
+              Reviews belong to the saved revision.
+            </p>
+            {!intake && !record.transcript && (
+              <p className="text-sm">
+                Visit intake and transcript are missing.
+              </p>
+            )}
+            {(record.status === "draft" || record.status === "in_review") && (
+              <Form
+                route="doctor"
+                action="evidence"
+                location={location}
+                visit={visit.id}
+                label="Save evidence review"
+              >
+                <input type="hidden" name="record" value={record.id} />
+                <input type="hidden" name="revision" value={record.revision} />
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Select
+                    name="section"
+                    label="SOAP section"
+                    options={soap
+                      .filter(([key]) => record[key].trim())
+                      .map(([id, name]) => ({ id, name }))}
+                  />
+                  <Select
+                    name="source"
+                    label="Evidence source"
+                    options={[
+                      { id: "none", name: "No source available" },
+                      ...(
+                        [
+                          "complaint",
+                          "symptoms",
+                          "history",
+                          "allergies",
+                          "medications",
+                        ] as const
+                      )
+                        .filter((key) => intake?.[key]?.trim())
+                        .map((id) => ({ id, name: `Intake · ${id}` })),
+                      ...(record.transcript?.trim()
+                        ? [{ id: "transcript", name: "Manual transcript" }]
+                        : []),
+                    ]}
+                  />
+                  <Select
+                    name="decision"
+                    label="Review decision"
+                    options={[
+                      "supported",
+                      "unsupported",
+                      "contradictory",
+                      "uncertain",
+                      "not_yet_verified",
+                    ].map((id) => ({ id, name: words(id) }))}
+                  />
+                </div>
+                <TextArea name="explanation" label="Review notes" max={1000} />
+              </Form>
+            )}
+            {evidence.length > 0 && (
+              <ul className="divide-y divide-border">
+                {evidence.map((item) => (
+                  <li key={item.id} className="py-2 text-sm">
+                    <details>
+                      <summary className="cursor-pointer capitalize">
+                        {item.section} · {words(item.decision)} ·{" "}
+                        {item.revision === record.revision
+                          ? "current revision"
+                          : `revision ${item.revision}`}
+                      </summary>
+                      <p className="mt-2 text-muted-foreground">
+                        <time dateTime={item.reviewed_at}>
+                          {item.reviewed_at.slice(0, 10)}
+                        </time>
+                      </p>
+                      <p className="mt-2 whitespace-pre-wrap break-words">
+                        {item.reviewed_text}
+                      </p>
+                      {item.source_text && (
+                        <blockquote className="mt-2 whitespace-pre-wrap break-words border-l-2 border-primary pl-3">
+                          {item.source_field}: {item.source_text}
+                        </blockquote>
+                      )}
+                      {item.explanation && (
+                        <p className="mt-2 whitespace-pre-wrap break-words">
+                          {item.explanation}
+                        </p>
+                      )}
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+        {record && (
+          <ClinicalClaims
+            branch={location.branch_id}
+            visit={visit.id}
+            record={record.id}
+            revision={record.revision ?? 0}
+            draft={record.status === "draft"}
+            claims={claims}
+            documents={documents}
+            segments={segments}
+          />
+        )}
+        {record && (
+          <DiagnosisCoding
+            diagnoses={diagnoses}
+            claims={claims}
+            record={record.id}
+            visit={visit.id}
+            branch={location.branch_id}
+            revision={record.revision ?? 0}
+            draft={record.status === "draft"}
+          />
+        )}
+        {record && (
+          <ClinicalSafety
+            reviews={safetyReviews}
+            claims={claims}
+            record={record.id}
+            visit={visit.id}
+            branch={location.branch_id}
+            revision={record.revision ?? 0}
+            draft={record.status === "draft"}
+          />
+        )}
+        {record?.status === "draft" && (
+          <section className="space-y-2 rounded-lg border border-border p-4">
+            <h3 className="font-semibold">Draft completeness</h3>
+            <p className="text-sm text-muted-foreground">
+              Checks whether saved fields and registered claim reviews are
+              present.
+            </p>
+            <ul className="space-y-1 text-sm">
+              {soap.map(([key, label]) => (
+                <li key={key}>
+                  {label}: {record[key].trim() ? "Documented" : "Missing"}
+                </li>
+              ))}
+              <li>Visit intake: {intake ? "Available" : "Missing"}</li>
+              <li>
+                Registered claims:{" "}
+                {claims.length
+                  ? claims.filter((claim) =>
+                      claim.care_claim_reviews.some(
+                        (review) => review.revision === record.revision,
+                      ),
+                    ).length +
+                    " of " +
+                    claims.length +
+                    " reviewed in this revision"
+                  : "None registered"}
+              </li>
+            </ul>
+          </section>
+        )}
+        {cosignHistory.length > 0 && (
+          <section className="space-y-2 border-t border-border pt-3">
+            <h3 className="font-semibold">Independent review history</h3>
+            <ul className="space-y-2 text-sm">
+              {cosignHistory.map((item) => (
+                <li key={item.revision}>
+                  Revision {item.revision} ·{" "}
+                  {item.decision?.replaceAll("_", " ") ?? "Pending review"}
+                  {item.review_comment && (
+                    <p className="whitespace-pre-wrap break-words">
+                      {item.review_comment}
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>
-          )}
-        </section>
-      )}
-      {record && (
-        <ClinicalClaims
-          branch={location.branch_id}
-          visit={visit.id}
-          record={record.id}
-          revision={record.revision ?? 0}
-          draft={record.status === "draft"}
-          claims={claims}
-          documents={documents}
-        />
-      )}
-      {record?.status === "draft" && (
-        <section className="space-y-2 rounded-lg border border-border p-4">
-          <h3 className="font-semibold">Draft completeness</h3>
-          <p className="text-sm text-muted-foreground">
-            Checks whether saved fields and registered claim reviews are
-            present.
-          </p>
-          <ul className="space-y-1 text-sm">
-            {soap.map(([key, label]) => (
-              <li key={key}>
-                {label}: {record[key].trim() ? "Documented" : "Missing"}
-              </li>
-            ))}
-            <li>Visit intake: {intake ? "Available" : "Missing"}</li>
-            <li>
-              Registered claims:{" "}
-              {claims.length
-                ? claims.filter((claim) =>
-                    claim.care_claim_reviews.some(
-                      (review) => review.revision === record.revision,
-                    ),
-                  ).length +
-                  " of " +
-                  claims.length +
-                  " reviewed in this revision"
-                : "None registered"}
-            </li>
-          </ul>
-        </section>
-      )}
-      {next && record && (
-        <Form
-          route="doctor"
-          action="advance"
-          location={location}
-          visit={visit.id}
-          label={labels[next]}
-        >
-          <input type="hidden" name="next" value={next} />
-          <input type="hidden" name="record" value={record.id} />
-          <input type="hidden" name="revision" value={record.revision} />
-        </Form>
-      )}
-      {record?.status !== "in_review" && (
-        <details open={!record || record.status === "draft"}>
-          <summary className="cursor-pointer font-semibold">
-            {record && record.status !== "draft"
-              ? "Create amendment"
-              : "SOAP editor"}
-          </summary>
+          </section>
+        )}
+        {assignment?.history.length ? (
+          <details className="border-t border-border pt-3">
+            <summary className="cursor-pointer text-sm font-semibold">
+              Reviewer reassignment history
+            </summary>
+            <ul className="space-y-2 text-sm">
+              {assignment.history.map((item) => (
+                <li key={item.id}>
+                  <time dateTime={item.happened_at}>
+                    {item.happened_at.slice(0, 10)}
+                  </time>{" "}
+                  · {item.reason}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+        {record?.status === "in_review" && assignment?.reviewer && (
+          <section className="space-y-2 rounded-lg border border-border p-4">
+            <h3 className="font-semibold">Reassign independent reviewer</h3>
+            <p className="text-sm text-muted-foreground">
+              Use this when the assigned doctor is unavailable. The previous
+              reviewer loses access immediately.
+            </p>
+            {cosignCandidates.some(
+              (candidate) => candidate.id !== assignment.reviewer,
+            ) ? (
+              <Form
+                route="doctor"
+                action="cosign-reassign"
+                location={location}
+                visit={visit.id}
+                label="Reassign reviewer"
+              >
+                <input type="hidden" name="record" value={record.id} />
+                <input type="hidden" name="revision" value={record.revision} />
+                <input type="hidden" name="prior" value={assignment.reviewer} />
+                <Select
+                  name="reviewer"
+                  label="Replacement reviewer"
+                  options={cosignCandidates.filter(
+                    (candidate) => candidate.id !== assignment.reviewer,
+                  )}
+                />
+                <TextArea
+                  name="reason"
+                  label="Reassignment reason"
+                  required
+                  max={500}
+                />
+              </Form>
+            ) : (
+              <p className="text-sm">
+                No other eligible doctor is available in this branch.
+              </p>
+            )}
+          </section>
+        )}
+        {record?.status === "draft" && cosignCandidates.length > 0 && (
           <Form
             route="doctor"
-            action="record"
+            action="cosign-submit"
             location={location}
             visit={visit.id}
-            label="Save draft"
+            label="Assign independent review"
           >
-            <details className="rounded border border-border p-2 text-sm">
-              <summary className="cursor-pointer font-medium">
-                SOAP template guidance
-              </summary>
-              <dl className="mt-2 space-y-2">
-                <div>
-                  <dt className="font-semibold">Subjective</dt>
-                  <dd>Document the patient’s account and relevant history.</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold">Objective</dt>
-                  <dd>
-                    Enter observations or measurements collected during the
-                    visit.
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-semibold">Assessment</dt>
-                  <dd>Record your own clinical assessment.</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold">Plan</dt>
-                  <dd>Record your agreed next steps and follow-up.</dd>
-                </div>
-              </dl>
-            </details>
-            <input type="hidden" name="version" value={record?.version ?? 0} />
-            <input
-              type="hidden"
-              name="revision"
-              value={record?.revision ?? 0}
+            <input type="hidden" name="record" value={record.id} />
+            <input type="hidden" name="revision" value={record.revision} />
+            <Select
+              name="reviewer"
+              label="Independent reviewer"
+              options={cosignCandidates}
             />
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {soap.map(([key, label]) => (
-                <TextArea
-                  key={key}
-                  name={key}
-                  label={label}
-                  value={record?.[key]}
-                  max={10000}
-                />
-              ))}
-            </div>
-            <TextArea
-              name="transcript"
-              label="Manual transcript (internal)"
-              value={record?.transcript}
-              max={20000}
-            />
-            {Array.from({ length: 5 }, (_, index) => (
-              <details
-                key={index}
-                open={index === 0 || Boolean(record?.medications?.[index])}
-              >
-                <summary className="cursor-pointer text-sm font-semibold">
-                  Medication {index + 1}
-                </summary>
-                <fieldset className="mt-2 grid gap-3 sm:grid-cols-2">
-                  {rx.map(([key, label]) => (
-                    <Field
-                      key={key}
-                      name={`${key}-${index}`}
-                      label={label}
-                      value={
-                        record?.medications?.[index]?.[key] ??
-                        (index === 0 ? record?.[key] : undefined)
-                      }
-                      max={
-                        key === "instructions"
-                          ? 1000
-                          : key === "medication"
-                            ? 200
-                            : 120
-                      }
-                    />
-                  ))}
-                </fieldset>
-              </details>
-            ))}
           </Form>
-        </details>
-      )}
-      {history.length > 1 && (
-        <details>
-          <summary className="cursor-pointer font-semibold">
-            Version history
-          </summary>
-          <div className="mt-3 space-y-4">
-            {history.slice(1).map((row) => (
-              <RecordView key={row.id} record={row} />
-            ))}
-          </div>
-        </details>
-      )}
-    </section>
+        )}
+        {next &&
+          record &&
+          !(
+            next === "approved" &&
+            cosignHistory.some(
+              (item) =>
+                item.revision === record.revision && item.decision === null,
+            )
+          ) && (
+            <Form
+              route="doctor"
+              action="advance"
+              location={location}
+              visit={visit.id}
+              label={labels[next]}
+            >
+              <input type="hidden" name="next" value={next} />
+              <input type="hidden" name="record" value={record.id} />
+              <input type="hidden" name="revision" value={record.revision} />
+            </Form>
+          )}
+      </aside>
+    </div>
   );
 }
 
@@ -860,9 +1241,15 @@ function Documents({
       )}
       {doctor
         ? visit.status === "in_consultation" && (
-            <DocumentControls visit={visit.id} recording />
+            <DocumentControls
+              visit={visit.id}
+              maxBytes={careUploadLimit()}
+              recording
+            />
           )
-        : open && <DocumentControls visit={visit.id} />}
+        : open && (
+            <DocumentControls visit={visit.id} maxBytes={careUploadLimit()} />
+          )}
     </section>
   );
 }
@@ -1078,8 +1465,180 @@ export async function CareWorkspace({
     ].some((result) => result?.error)
   )
     throw new Error("Visit documentation could not be loaded");
+  const prescriptionPolicy =
+    route === "doctor" && selected
+      ? await client.rpc("care_prescription_limit", { visit: selected.id })
+      : null;
+  if (prescriptionPolicy?.error)
+    throw new Error("Prescription policy could not be loaded");
+  const prescriptionLimit = Number(prescriptionPolicy?.data ?? 5);
   const intake = intakeResponse?.data as Intake | null;
   const history = (recordResponse?.data ?? []) as RecordRow[];
+  const registry =
+    route === "doctor" &&
+    selected &&
+    ["in_consultation", "completed"].includes(selected.status)
+      ? await client.rpc("care_patient_registry_for_visit", {
+          visit: selected.id,
+        })
+      : null;
+  if (registry?.error)
+    throw new Error(
+      "Patient medication and allergy registry could not be loaded",
+    );
+  const visitHistory =
+    route === "doctor" && selected
+      ? await client
+          .from("care_visit_history_entries")
+          .select(
+            "id,category,status,source,details,recorded_by,recorded_at,replaces",
+          )
+          .eq("visit_id", selected.id)
+          .order("recorded_at", { ascending: false })
+          .order("id")
+          .limit(40)
+      : null;
+  if (visitHistory?.error)
+    throw new Error("Structured history could not be loaded");
+
+  const transcriptPosition =
+    typeof query.transcriptHistory === "string" &&
+    /^[1-9]\d{0,2}$/.test(query.transcriptHistory)
+      ? Number(query.transcriptHistory)
+      : null;
+  const [transcriptResponse, transcriptVersionsResponse] =
+    route === "doctor" && selected
+      ? await Promise.all([
+          client.rpc("care_current_transcript_segments", {
+            visit: selected.id,
+          }),
+          transcriptPosition
+            ? client
+                .from("care_transcript_segments")
+                .select("*")
+                .eq("visit_id", selected.id)
+                .eq("position", transcriptPosition)
+                .order("revision", { ascending: false })
+                .limit(20)
+            : null,
+        ])
+      : [null, null];
+  if (transcriptResponse?.error || transcriptVersionsResponse?.error)
+    throw new Error("Transcript segments could not be loaded");
+  const transcriptSegments = (transcriptResponse?.data ??
+    []) as TranscriptSegment[];
+  const transcriptVersions = (transcriptVersionsResponse?.data ??
+    []) as TranscriptSegment[];
+  const nextTranscriptPosition = (transcriptSegments.at(-1)?.position ?? 0) + 1;
+  const transcriptEditable = !history.some((record) =>
+    ["in_review", "approved", "released"].includes(record.status ?? ""),
+  );
+
+  const [candidateResponse, cosignResponse, assignmentResponse] =
+    route === "doctor" && selected && history[0]
+      ? await Promise.all([
+          ["draft", "in_review"].includes(history[0].status ?? "")
+            ? client.rpc("care_cosign_candidates", { visit: selected.id })
+            : null,
+          client.rpc("care_cosign_history", { record: history[0].id }),
+          client.rpc("care_cosign_assignment_details", {
+            record: history[0].id,
+          }),
+        ])
+      : [null, null, null];
+  if (
+    candidateResponse?.error ||
+    cosignResponse?.error ||
+    assignmentResponse?.error
+  )
+    throw new Error("Independent review details could not be loaded");
+
+  const vitalRecords =
+    route === "doctor" && selected
+      ? await client
+          .from("care_visit_vitals")
+          .select(vitalColumns)
+          .eq("visit_id", selected.id)
+          .order("recorded_at", { ascending: false })
+          .order("id")
+          .limit(10)
+      : null;
+  const currentVitals = (vitalRecords?.data ?? []) as VitalRow[];
+  const supersededVitals = new Set(
+    currentVitals.flatMap((row) => row.replaces ?? []),
+  );
+  const previousVisitIds = (previousResponse?.data ?? []).map(
+    (visit) => visit.id,
+  );
+  const previousVitals =
+    route === "doctor" && previousVisitIds.length
+      ? await client
+          .from("care_visit_vitals")
+          .select(vitalColumns)
+          .in("visit_id", previousVisitIds)
+          .order("recorded_at", { ascending: false })
+          .order("id")
+          .limit(25)
+      : null;
+  if (previousVitals?.error)
+    throw new Error("Prior vitals could not be loaded");
+  const latestPriorVitals = new Map<string, VitalRow>();
+  for (const row of (previousVitals?.data ?? []) as VitalRow[]) {
+    if (!latestPriorVitals.has(row.visit_id))
+      latestPriorVitals.set(row.visit_id, row);
+  }
+  const latestCurrentVitals = currentVitals.find(
+    (row) => !supersededVitals.has(row.id),
+  );
+  const vitalsFrom = z.iso.date().safeParse(query.vitalsFrom).data;
+  const vitalsTo = z.iso.date().safeParse(query.vitalsTo).data;
+  const invalidVitalsRange = Boolean(
+    (query.vitalsFrom && !vitalsFrom) ||
+    (query.vitalsTo && !vitalsTo) ||
+    (vitalsFrom && vitalsTo && vitalsFrom > vitalsTo),
+  );
+  const insideVitalsRange = ({ recorded_at }: VitalRow) => {
+    const utcDay = new Date(recorded_at).toISOString().slice(0, 10);
+    return (
+      !invalidVitalsRange &&
+      (!vitalsFrom || utcDay >= vitalsFrom) &&
+      (!vitalsTo || utcDay <= vitalsTo)
+    );
+  };
+  const trendRows = [
+    ...latestPriorVitals.values(),
+    ...(latestCurrentVitals ? [latestCurrentVitals] : []),
+  ]
+    .filter(insideVitalsRange)
+    .sort(
+      (first, second) =>
+        Date.parse(first.recorded_at) - Date.parse(second.recorded_at),
+    );
+  const trends = [
+    ...vitalFields.map(([key, label]) => [key, label] as const),
+    ["bmi", "BMI (kg/m²)"] as const,
+  ]
+    .map(([key, label]) => ({
+      key,
+      label,
+      readings: trendRows.flatMap((row) => {
+        const value = row[key];
+        return value === null
+          ? []
+          : [
+              {
+                id: row.id,
+                measuredAt: row.recorded_at,
+                value,
+                source: vitalSources[row.measurement_source],
+              },
+            ];
+      }),
+    }))
+    .filter(({ readings }) => readings.length >= 2);
+  if (vitalRecords?.error)
+    throw new Error("Visit observations could not be loaded");
+
   const interviewResult =
     selected && route !== "reception"
       ? await client.rpc("care_interview_history", { visit: selected.id })
@@ -1134,11 +1693,37 @@ export async function CareWorkspace({
       ? await client
           .from("care_claims")
           .select(
-            "id,section,claim_text,care_claim_reviews(id,revision,decision,source_kind,source_locator,source_excerpt,correction,document_page,note,reviewed_at)",
+            "id,section,claim_text,care_claim_reviews(id,revision,decision,source_kind,source_locator,source_excerpt,correction,document_page,span_start,note,reviewed_at)",
           )
           .eq("record_id", history[0].id)
           .order("created_at")
       : null;
+  const diagnosisResponse =
+    route === "doctor" && history[0]
+      ? await client
+          .from("care_diagnosis_codes")
+          .select(
+            "id,record_revision,code,description,system,terminology_version,claim_id,replaces,confirmed_at",
+          )
+          .eq("record_id", history[0].id)
+          .order("confirmed_at", { ascending: false })
+          .limit(50)
+      : null;
+  const safetyReviewResponse =
+    route === "doctor" && history[0]
+      ? await client
+          .from("care_safety_reviews")
+          .select(
+            "id,record_revision,category,status,source,explanation,claim_id,resolution,reviewed_at",
+          )
+          .eq("record_id", history[0].id)
+          .order("reviewed_at", { ascending: false })
+          .limit(50)
+      : null;
+  if (safetyReviewResponse?.error)
+    throw new Error("Clinical safety history could not be loaded");
+  if (diagnosisResponse?.error)
+    throw new Error("Diagnosis coding history could not be loaded");
   if (claimResponse?.error)
     throw new Error("Clinical claim history could not be loaded");
   if (evidenceResponse?.error)
@@ -1223,6 +1808,14 @@ export async function CareWorkspace({
           >
             Notifications
           </Link>
+          {route === "doctor" && (
+            <Link
+              href="/doctor/reviews"
+              className="text-sm text-primary underline"
+            >
+              Pending independent reviews
+            </Link>
+          )}
           <Link
             href="/workspace"
             className="text-sm text-emerald-200 underline"
@@ -1527,162 +2120,518 @@ export async function CareWorkspace({
         />
       )}
       {route === "doctor" && selected && (
-        <div className="grid gap-5 lg:grid-cols-[1fr_2fr]">
-          <section className={panel}>
-            <h2 className="text-lg font-semibold">{selected.patient_name}</h2>
-            <p className="text-sm text-muted-foreground">
-              Patient #{selected.patient_number} · {words(selected.status)}
-            </p>
-            {demographics && (
-              <p className="break-all text-sm">
-                {demographics.email} · {demographics.phone}
-              </p>
-            )}
-            {intake ? (
-              <dl className="space-y-2 text-sm">
-                {Object.entries(intake).map(([item, value]) => (
-                  <div key={item}>
-                    <dt className="font-semibold capitalize">{item}</dt>
-                    <dd className="whitespace-pre-wrap break-words">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className="text-sm">No intake has been confirmed.</p>
-            )}
-            {templateResult?.data?.length ? (
-              <section className="space-y-2 border-t border-border pt-3">
-                <h3 className="text-sm font-semibold">Clinic templates</h3>
-                {templateResult.data.map((template) => (
-                  <details key={template.id}>
-                    <summary className="cursor-pointer text-sm">
-                      {template.name}
-                    </summary>
-                    <p className="mt-2 whitespace-pre-wrap break-words text-sm">
-                      {template.guidance}
-                    </p>
-                  </details>
-                ))}
-              </section>
-            ) : null}
-            <div className="space-y-2 border-t border-border pt-3">
-              <h3 className="text-sm font-semibold">
-                Prior encounters you can access
-              </h3>
-              {previousResponse?.data?.length ? (
-                <ul className="space-y-1 text-sm">
-                  {previousResponse.data.map((visit) => (
-                    <li key={visit.id}>
-                      <Link
-                        className="text-primary underline"
-                        href={routeUrl(visit.id)}
-                      >
-                        {date.format(new Date(visit.starts_at))} ·{" "}
-                        {words(visit.status)}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  No earlier visits are available.
-                </p>
-              )}
-            </div>
-            {timelineResponse?.data?.length ? (
-              <div className="space-y-2 border-t border-border pt-3">
-                <h3 className="text-sm font-semibold">Consultation timeline</h3>
-                <ol className="space-y-2 text-sm">
-                  {timelineResponse.data.map(
-                    (event: {
-                      id: string;
-                      event: string;
-                      created_at: string;
-                    }) => (
-                      <li key={event.id}>
-                        <time
-                          dateTime={event.created_at}
-                          className="text-muted-foreground"
-                        >
-                          {date.format(new Date(event.created_at))}
-                        </time>{" "}
-                        · {event.event}
-                      </li>
-                    ),
-                  )}
-                </ol>
-              </div>
-            ) : null}
-            {["waiting", "called"].includes(selected.status) && (
-              <VisitAction
-                route={route}
-                location={location}
-                visit={selected.id}
-                next="in_consultation"
-              />
-            )}
-            {selected.status === "in_consultation" && (
-              <VisitAction
-                route={route}
-                location={location}
-                visit={selected.id}
-                next="completed"
-              />
-            )}
-          </section>
-          {["in_consultation", "completed"].includes(selected.status) && (
-            <section className={panel}>
-              <h2 className="font-semibold">Consultation language</h2>
-              <p className="text-sm">
-                Recorded language: {consultationLanguages[spokenLanguage]}
-              </p>
-              {!history.some((item) =>
-                ["approved", "released"].includes(item.status ?? ""),
-              ) && (
-                <Form
-                  route="doctor"
-                  action="consultation-language"
-                  location={location}
-                  visit={selected.id}
-                  label="Save consultation language"
+        <section aria-label="Clinical encounter" className="space-y-4">
+          <nav
+            aria-label="Encounter sections"
+            className="flex flex-wrap gap-3 text-sm"
+          >
+            <a className="text-primary underline" href="#encounter-context">
+              Patient context
+            </a>
+            {["in_consultation", "completed"].includes(selected.status) && (
+              <>
+                <a
+                  className="text-primary underline"
+                  href="#encounter-documentation"
                 >
-                  <label className="text-sm">
-                    Spoken language
-                    <select
-                      name="language"
-                      defaultValue={spokenLanguage}
-                      className="field"
-                    >
-                      {Object.entries(consultationLanguages).map(
-                        ([code, label]) => (
-                          <option key={code} value={code}>
-                            {label}
-                          </option>
+                  Documentation
+                </a>
+                <a className="text-primary underline" href="#encounter-review">
+                  Clinical review
+                </a>
+              </>
+            )}
+          </nav>
+          <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
+            <aside
+              id="encounter-context"
+              aria-label="Patient context"
+              className="min-w-0 space-y-4"
+            >
+              <section className={panel}>
+                <h2 className="text-lg font-semibold">
+                  {selected.patient_name}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Patient #{selected.patient_number} · {words(selected.status)}
+                </p>
+                {demographics && (
+                  <p className="break-all text-sm">
+                    {demographics.email} · {demographics.phone}
+                  </p>
+                )}
+                {intake ? (
+                  <dl className="space-y-2 text-sm">
+                    {Object.entries(intake).map(([item, value]) => (
+                      <div key={item}>
+                        <dt className="font-semibold capitalize">{item}</dt>
+                        <dd className="whitespace-pre-wrap break-words">
+                          {value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="text-sm">No intake has been confirmed.</p>
+                )}
+                {registry && (
+                  <PatientRegistry
+                    rows={(registry.data ?? []) as RegistryEntry[]}
+                    visit={selected.id}
+                    branch={location.branch_id}
+                    date={date}
+                    editable={
+                      selected.status === "in_consultation" &&
+                      !history.some((record) =>
+                        ["in_review", "approved", "released"].includes(
+                          record.status ?? "",
+                        ),
+                      )
+                    }
+                  />
+                )}
+                <VisitHistoryPanel
+                  rows={(visitHistory?.data ?? []) as VisitHistoryEntry[]}
+                  visit={selected.id}
+                  branch={location.branch_id}
+                  user={user.id}
+                  date={date}
+                  editable={
+                    ["in_consultation", "completed"].includes(
+                      selected.status,
+                    ) &&
+                    !history.some((record) =>
+                      ["in_review", "approved", "released"].includes(
+                        record.status ?? "",
+                      ),
+                    )
+                  }
+                />
+                {templateResult?.data?.length ? (
+                  <section className="space-y-2 border-t border-border pt-3">
+                    <h3 className="text-sm font-semibold">Clinic templates</h3>
+                    {templateResult.data.map((template) => (
+                      <details key={template.id}>
+                        <summary className="cursor-pointer text-sm">
+                          {template.name}
+                        </summary>
+                        <p className="mt-2 whitespace-pre-wrap break-words text-sm">
+                          {template.guidance}
+                        </p>
+                      </details>
+                    ))}
+                  </section>
+                ) : null}
+                <div className="space-y-2 border-t border-border pt-3">
+                  <h3 className="text-sm font-semibold">
+                    Prior encounters you can access
+                  </h3>
+                  {previousResponse?.data?.length ? (
+                    <ul className="space-y-1 text-sm">
+                      {previousResponse.data.map((visit) => (
+                        <li key={visit.id}>
+                          <Link
+                            className="text-primary underline"
+                            href={routeUrl(visit.id)}
+                          >
+                            {date.format(new Date(visit.starts_at))} ·{" "}
+                            {words(visit.status)}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      No earlier visits are available.
+                    </p>
+                  )}
+                </div>
+                {timelineResponse?.data?.length ? (
+                  <div className="space-y-2 border-t border-border pt-3">
+                    <h3 className="text-sm font-semibold">
+                      Consultation timeline
+                    </h3>
+                    <ol className="space-y-2 text-sm">
+                      {timelineResponse.data.map(
+                        (event: {
+                          id: string;
+                          event: string;
+                          created_at: string;
+                        }) => (
+                          <li key={event.id}>
+                            <time
+                              dateTime={event.created_at}
+                              className="text-muted-foreground"
+                            >
+                              {date.format(new Date(event.created_at))}
+                            </time>{" "}
+                            · {event.event}
+                          </li>
                         ),
                       )}
-                    </select>
-                  </label>
-                </Form>
+                    </ol>
+                  </div>
+                ) : null}
+                {["waiting", "called"].includes(selected.status) && (
+                  <VisitAction
+                    route={route}
+                    location={location}
+                    visit={selected.id}
+                    next="in_consultation"
+                  />
+                )}
+                {selected.status === "in_consultation" && (
+                  <VisitAction
+                    route={route}
+                    location={location}
+                    visit={selected.id}
+                    next="completed"
+                  />
+                )}
+              </section>
+              {["in_consultation", "completed"].includes(selected.status) && (
+                <section className={panel}>
+                  <h2 className="font-semibold">Visit vitals</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Enter measured observations. Blood pressure requires both
+                    values.
+                  </p>
+                  {!history.some((item) =>
+                    ["approved", "released"].includes(item.status ?? ""),
+                  ) && (
+                    <Form
+                      route={route}
+                      action="vitals"
+                      location={location}
+                      visit={selected.id}
+                      label="Save vitals"
+                    >
+                      <VitalInputs />
+                    </Form>
+                  )}
+                  {currentVitals.map((row) => (
+                    <div
+                      key={row.id}
+                      className="space-y-2 border-t border-border pt-2 text-sm"
+                    >
+                      <p className="font-semibold">
+                        {date.format(new Date(row.recorded_at))} ·{" "}
+                        {vitalSources[row.measurement_source]}
+                        {supersededVitals.has(row.id) && " · Superseded"}
+                      </p>
+                      <VitalMeasurements row={row} />
+                      {!supersededVitals.has(row.id) &&
+                        !history.some((item) =>
+                          ["approved", "released"].includes(item.status ?? ""),
+                        ) && (
+                          <details>
+                            <summary className="cursor-pointer font-semibold">
+                              Correct these measurements
+                            </summary>
+                            <Form
+                              route={route}
+                              action="vitals"
+                              location={location}
+                              visit={selected.id}
+                              label="Save corrected vitals"
+                            >
+                              <VitalInputs row={row} />
+                            </Form>
+                          </details>
+                        )}
+                    </div>
+                  ))}
+                  <details
+                    open={
+                      Boolean(query.vitalsFrom || query.vitalsTo) || undefined
+                    }
+                    className="space-y-2 border-t border-border pt-3"
+                  >
+                    <summary className="cursor-pointer font-semibold">
+                      Vitals trends
+                    </summary>
+                    <p className="text-sm text-muted-foreground">
+                      The latest measurements from this visit and up to five
+                      earlier assigned visits. Trends use recorded values with
+                      the same units.
+                    </p>
+                    <form
+                      action="/doctor"
+                      className="flex flex-wrap items-end gap-2"
+                    >
+                      <input type="hidden" name="visit" value={selected.id} />
+                      <input
+                        type="hidden"
+                        name="branch"
+                        value={location.branch_id}
+                      />
+                      <label className="text-sm">
+                        Vitals from (UTC)
+                        <input
+                          type="date"
+                          name="vitalsFrom"
+                          className="field"
+                          defaultValue={vitalsFrom}
+                        />
+                      </label>
+                      <label className="text-sm">
+                        Vitals to (UTC)
+                        <input
+                          type="date"
+                          name="vitalsTo"
+                          className="field"
+                          defaultValue={vitalsTo}
+                        />
+                      </label>
+                      <Button>Filter vitals</Button>
+                      {(query.vitalsFrom || query.vitalsTo) && (
+                        <Link
+                          className="text-sm text-primary underline"
+                          href={`/doctor?branch=${location.branch_id}&visit=${selected.id}`}
+                        >
+                          Clear vitals dates
+                        </Link>
+                      )}
+                    </form>
+                    {invalidVitalsRange ? (
+                      <p role="alert" className="text-sm">
+                        Enter valid dates with the start on or before the end.
+                      </p>
+                    ) : (vitalsFrom || vitalsTo) && trendRows.length === 0 ? (
+                      <p className="text-sm">
+                        No measurements in this date range.
+                      </p>
+                    ) : trends.length ? (
+                      <div className="grid gap-3 xl:grid-cols-2">
+                        {trends.map(({ key, label, readings }) => (
+                          <VitalTrend
+                            key={key}
+                            label={label}
+                            readings={readings}
+                            date={date}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-sm">
+                        At least two visits with the same measurement are needed
+                        to show a trend.
+                      </p>
+                    )}
+                  </details>
+                  {Array.from(latestPriorVitals.values()).some(
+                    insideVitalsRange,
+                  ) && (
+                    <section className="space-y-2 border-t border-border pt-3">
+                      <h3 className="font-semibold">
+                        Latest measurements from earlier assigned visits
+                      </h3>
+                      {Array.from(latestPriorVitals.values())
+                        .filter(insideVitalsRange)
+                        .map((row) => (
+                          <details
+                            key={row.id}
+                            className="rounded border border-border p-2"
+                          >
+                            <summary className="cursor-pointer text-sm">
+                              {date.format(new Date(row.recorded_at))} ·{" "}
+                              {vitalSources[row.measurement_source]}
+                            </summary>
+                            <VitalMeasurements row={row} />
+                          </details>
+                        ))}
+                    </section>
+                  )}
+                </section>
               )}
-            </section>
-          )}
-          {["in_consultation", "completed"].includes(selected.status) && (
-            <DoctorRecord
-              location={location}
-              visit={selected}
-              record={history[0]}
-              history={history}
-              intake={intake}
-              evidence={(evidenceResponse?.data ?? []) as EvidenceReview[]}
-              claims={(claimResponse?.data ?? []) as Claim[]}
-              documents={attachments}
-            />
-          )}
-        </div>
-      )}
-
-      {route === "doctor" && selected && (
-        <Documents attachments={attachments} visit={selected} doctor />
+              {["in_consultation", "completed"].includes(selected.status) && (
+                <section className={panel}>
+                  <h2 className="font-semibold">Consultation language</h2>
+                  <p className="text-sm">
+                    Recorded language: {consultationLanguages[spokenLanguage]}
+                  </p>
+                  {!history.some((item) =>
+                    ["approved", "released"].includes(item.status ?? ""),
+                  ) && (
+                    <Form
+                      route="doctor"
+                      action="consultation-language"
+                      location={location}
+                      visit={selected.id}
+                      label="Save consultation language"
+                    >
+                      <label className="text-sm">
+                        Spoken language
+                        <select
+                          name="language"
+                          defaultValue={spokenLanguage}
+                          className="field"
+                        >
+                          {Object.entries(consultationLanguages).map(
+                            ([code, label]) => (
+                              <option key={code} value={code}>
+                                {label}
+                              </option>
+                            ),
+                          )}
+                        </select>
+                      </label>
+                    </Form>
+                  )}
+                </section>
+              )}
+            </aside>
+            <div className="min-w-0 space-y-4">
+              <Documents attachments={attachments} visit={selected} doctor />
+              {["in_consultation", "completed"].includes(selected.status) && (
+                <>
+                  <section className={panel} id="transcript-segments">
+                    <h2 className="font-semibold">
+                      Manual transcript segments
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      Original text is retained. Enter timestamps and speakers
+                      manually. Segments display in entry order.
+                    </p>
+                    <TranscriptSegmentSearch
+                      segments={transcriptSegments.map((segment) => {
+                        const text =
+                          segment.corrected_text ?? segment.original_text;
+                        return {
+                          position: segment.position,
+                          text: [
+                            segment.original_text,
+                            segment.corrected_text,
+                          ].join("\n"),
+                          content: (
+                            <details
+                              className="rounded border border-border p-3"
+                              key={segment.position}
+                            >
+                              <summary className="cursor-pointer font-medium capitalize">
+                                Segment {segment.position} · {segment.speaker} ·{" "}
+                                {segment.elapsed_seconds === null
+                                  ? "Timestamp unavailable"
+                                  : `${segment.elapsed_seconds}s`}
+                              </summary>
+                              <p className="mt-2 text-sm font-medium">
+                                Original segment
+                              </p>
+                              <p
+                                dir="auto"
+                                className="whitespace-pre-wrap break-words text-sm"
+                              >
+                                {segment.original_text}
+                              </p>
+                              {segment.corrected_text && (
+                                <>
+                                  <p className="mt-2 text-sm font-medium">
+                                    Corrected segment
+                                  </p>
+                                  <p
+                                    dir="auto"
+                                    className="whitespace-pre-wrap break-words text-sm"
+                                  >
+                                    {segment.corrected_text}
+                                  </p>
+                                </>
+                              )}
+                              <p className="my-2 text-sm text-muted-foreground">
+                                {text.trim().split(/\s+/u).length} words ·{" "}
+                                {Array.from(text).length} characters
+                              </p>
+                              <Link
+                                className="text-sm underline"
+                                href={`/doctor?branch=${location.branch_id}&visit=${selected.id}&transcriptHistory=${segment.position}#transcript-version-history`}
+                              >
+                                View segment {segment.position} history
+                              </Link>
+                              {transcriptEditable && (
+                                <TranscriptSegmentForm
+                                  key={segment.revision}
+                                  location={location}
+                                  visit={selected.id}
+                                  position={segment.position}
+                                  segment={segment}
+                                />
+                              )}
+                            </details>
+                          ),
+                        };
+                      })}
+                    />
+                    {transcriptVersions.length > 0 && (
+                      <section id="transcript-version-history">
+                        <h3 className="font-semibold">
+                          Segment {transcriptPosition} version history
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                          Showing the latest 20 revisions.
+                        </p>
+                        <ol className="space-y-2">
+                          {transcriptVersions.map((revision) => (
+                            <li className="text-sm" key={revision.revision}>
+                              <p>
+                                Version {revision.revision} ·{" "}
+                                {date.format(new Date(revision.recorded_at))} ·{" "}
+                                {revision.speaker} ·{" "}
+                                {revision.elapsed_seconds === null
+                                  ? "Timestamp unavailable"
+                                  : `${revision.elapsed_seconds}s`}
+                              </p>
+                              <p
+                                dir="auto"
+                                className="whitespace-pre-wrap break-words"
+                              >
+                                {revision.corrected_text ??
+                                  revision.original_text}
+                              </p>
+                            </li>
+                          ))}
+                        </ol>
+                      </section>
+                    )}
+                    {transcriptEditable && nextTranscriptPosition <= 100 && (
+                      <TranscriptSegmentForm
+                        key={nextTranscriptPosition}
+                        location={location}
+                        visit={selected.id}
+                        position={nextTranscriptPosition}
+                      />
+                    )}
+                  </section>
+                  <DoctorRecord
+                    location={location}
+                    visit={selected}
+                    record={history[0]}
+                    history={history}
+                    intake={intake}
+                    evidence={
+                      (evidenceResponse?.data ?? []) as EvidenceReview[]
+                    }
+                    claims={(claimResponse?.data ?? []) as Claim[]}
+                    diagnoses={(diagnosisResponse?.data ?? []) as Diagnosis[]}
+                    safetyReviews={
+                      (safetyReviewResponse?.data ?? []) as SafetyReview[]
+                    }
+                    documents={attachments}
+                    segments={transcriptSegments}
+                    prescriptionLimit={prescriptionLimit}
+                    cosignCandidates={
+                      (candidateResponse?.data ?? []) as CosignCandidate[]
+                    }
+                    cosignHistory={
+                      (cosignResponse?.data ?? []) as CosignHistory[]
+                    }
+                    assignment={
+                      assignmentResponse?.data as AssignmentDetails | undefined
+                    }
+                  />
+                </>
+              )}
+            </div>
+          </div>
+        </section>
       )}
       {route !== "patient" && (
         <section className={panel}>

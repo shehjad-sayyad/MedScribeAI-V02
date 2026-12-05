@@ -155,3 +155,39 @@ async function notifyClinicInvite(email: string) {
     return false;
   }
 }
+
+export async function saveCosignPolicy(form: FormData) {
+  const target = uuid.parse(form.get("organization"));
+  const client = await createClient();
+  if (!client || !(await client.auth.getUser()).data.user) redirect("/login");
+  const { error } = await client.rpc("care_set_cosign_policy", {
+    target,
+    required: form.get("required") === "on",
+  });
+  revalidatePath("/clinic", "layout");
+  redirect(
+    `/clinic/settings?organization=${target}&result=${error ? "failed" : "saved"}`,
+  );
+}
+
+export async function savePrescriptionLimit(form: FormData) {
+  const target = uuid.parse(form.get("organization"));
+  const client = await createClient();
+  if (!client || !(await client.auth.getUser()).data.user) redirect("/login");
+  const value = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(5)
+    .safeParse(form.get("limit"));
+  const result = value.success
+    ? await client.rpc("care_set_prescription_limit", {
+        target,
+        item_limit: value.data,
+      })
+    : null;
+  revalidatePath("/clinic", "layout");
+  redirect(
+    `/clinic/settings?organization=${target}&result=${result && !result.error ? "saved" : "failed"}`,
+  );
+}

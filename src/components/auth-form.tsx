@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   registerPatient,
   requestPasswordReset,
+  resendVerification,
   signIn,
   updatePassword,
 } from "@/app/auth/actions";
@@ -16,6 +17,12 @@ const forms = {
     action: registerPatient,
     email: true,
     password: true,
+  },
+  resend: {
+    label: "Send verification link",
+    action: resendVerification,
+    email: true,
+    password: false,
   },
   resetRequest: {
     label: "Send reset link",
@@ -38,7 +45,7 @@ export function AuthForm({ mode }: { mode: keyof typeof forms }) {
     <form action={action} className="mt-6 space-y-4">
       {form.email && (
         <label className="block text-sm font-semibold">
-          Email
+          {mode === "resend" ? "Account email to verify" : "Email"}
           <input
             className="field mt-1.5 font-normal"
             type="email"
